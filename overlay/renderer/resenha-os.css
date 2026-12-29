@@ -1,0 +1,3133 @@
+/* ============================================================================
+   Resenha OS — camada visual original do Resenha Code.
+   Inspirada na clareza do macOS: vidro fosco, cantos amplos, tipografia Inter,
+   acento azul e papeis de parede em degradê. Carregada depois de resenha-glass.css.
+   Todas as regras usam html[data-rs-skin="apple"][data-resenha-skin="infinity"]
+   para vencer o CSS legado com especificidade maior.
+   ============================================================================ */
+
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] {
+  color-scheme: dark;
+  --rs-text: #f5f5f7;
+  --rs-text-2: rgba(235, 235, 245, .62);
+  --rs-text-3: rgba(235, 235, 245, .36);
+  --rs-page-bg: #05060a;
+  --rs-wall-dim-rgb: 3 5 12;
+  --rs-pane: rgb(28 28 34 / calc(var(--rs-glass-alpha, .55) * .62 + .20));
+  --rs-pane-strong: rgb(32 32 38 / calc(var(--rs-glass-alpha, .55) * .56 + .28));
+  --rs-sidebar-bg: rgb(24 24 30 / calc(var(--rs-glass-alpha, .55) * .58 + .24));
+  --rs-composer-bg: rgb(30 30 36 / calc(var(--rs-glass-alpha, .55) * .54 + .30));
+  --rs-card-bg: rgb(38 38 44 / calc(var(--rs-glass-alpha, .55) * .50 + .26));
+  --rs-list-bg: rgb(255 255 255 / .045);
+  --rs-border: rgb(255 255 255 / calc(.07 + var(--rs-glass-border, .45) * .18));
+  --rs-border-soft: rgba(255, 255, 255, .10);
+  --rs-border-strong: rgba(255, 255, 255, .20);
+  --rs-hairline: rgba(255, 255, 255, .075);
+  --rs-fill: rgba(255, 255, 255, .065);
+  --rs-fill-hover: rgba(255, 255, 255, .115);
+  --rs-fill-active: rgba(255, 255, 255, .16);
+  --rs-track: rgba(255, 255, 255, .16);
+  --rs-seg-active: rgba(255, 255, 255, .17);
+  --rs-sheen-top: rgb(255 255 255 / calc(var(--rs-sheen, 1) * .08));
+  --rs-shadow: 0 22px 54px rgba(0, 0, 0, .34), 0 2px 8px rgba(0, 0, 0, .22);
+  --rs-card-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), 0 10px 28px rgba(0, 0, 0, .16);
+  --rs-sidebar-shadow: 0 24px 60px rgba(0, 0, 0, .36), inset 0 1px 0 rgba(255, 255, 255, .08);
+  --rs-accent-text: color-mix(in srgb, var(--rs-accent, #0a84ff) 72%, #ffffff);
+  --rs-green: #30d158;
+  --rs-red: #ff453a;
+  --rs-orange: #ff9f0a;
+  --rs-blur: var(--rs-glass-blur, 20px);
+  --rs-sat: var(--rs-glass-sat, 160%);
+  --rs-radius: var(--rs-radius, 16px);
+  --rs-on-accent: #ffffff;
+  --rs-backdrop: rgba(0, 0, 0, .42);
+  --rs-code-bg: rgba(255, 255, 255, .09);
+  --rs-modal-bg: rgb(30 30 36 / .94);
+  --rs-modal-solid: #1c1c20;
+  --resenha-ink: #f5f5f7;
+  --resenha-muted: rgba(235, 235, 245, .62);
+  --resenha-faint: rgba(235, 235, 245, .38);
+  --resenha-line: rgba(255, 255, 255, .11);
+  --resenha-line-strong: rgba(255, 255, 255, .22);
+  --resenha-glass: rgba(30, 30, 36, .62);
+  --resenha-glass-solid: var(--rs-modal-bg);
+  --resenha-glass-btn: rgba(255, 255, 255, .07);
+  --resenha-glass-btn-hover: rgba(255, 255, 255, .14);
+  --resenha-accent: var(--rs-accent, #0a84ff);
+  --resenha-accent-2: var(--rs-accent, #0a84ff);
+  --resenha-ok: #30d158;
+  --resenha-warn: #ff9f0a;
+  --resenha-shadow: 0 26px 70px rgba(0, 0, 0, .50);
+  --rs-ambient-1: .20;
+  --rs-ambient-2: .14;
+}
+
+/* Aparência clara: tokens invertidos, mesmo material. */
+html[data-rs-skin="apple"][data-resenha-skin="infinity"][data-rs-appearance="light"] {
+  color-scheme: light;
+  --rs-text: #1d1d1f;
+  --rs-text-2: rgba(60, 60, 67, .74);
+  --rs-text-3: rgba(60, 60, 67, .52);
+  --rs-page-bg: #eceef4;
+  --rs-wall-dim-rgb: 236 239 246;
+  --rs-pane: rgb(255 255 255 / calc(var(--rs-glass-alpha, .55) * .40 + .50));
+  --rs-pane-strong: rgb(255 255 255 / calc(var(--rs-glass-alpha, .55) * .36 + .58));
+  --rs-sidebar-bg: rgb(248 248 252 / calc(var(--rs-glass-alpha, .55) * .36 + .56));
+  --rs-composer-bg: rgb(255 255 255 / calc(var(--rs-glass-alpha, .55) * .38 + .56));
+  --rs-card-bg: rgb(255 255 255 / calc(var(--rs-glass-alpha, .55) * .36 + .56));
+  --rs-list-bg: rgba(120, 120, 128, .075);
+  --rs-border: rgb(60 60 67 / calc(.07 + var(--rs-glass-border, .45) * .14));
+  --rs-border-soft: rgba(60, 60, 67, .12);
+  --rs-border-strong: rgba(60, 60, 67, .22);
+  --rs-hairline: rgba(60, 60, 67, .13);
+  --rs-fill: rgba(120, 120, 128, .12);
+  --rs-fill-hover: rgba(120, 120, 128, .18);
+  --rs-fill-active: rgba(120, 120, 128, .24);
+  --rs-track: rgba(120, 120, 128, .22);
+  --rs-seg-active: #ffffff;
+  --rs-sheen-top: rgb(255 255 255 / calc(var(--rs-sheen, 1) * .55));
+  --rs-shadow: 0 22px 54px rgba(50, 60, 90, .16), 0 2px 8px rgba(50, 60, 90, .10);
+  --rs-card-shadow: inset 0 1px 0 rgba(255, 255, 255, .65), 0 8px 24px rgba(50, 60, 90, .07);
+  --rs-sidebar-shadow: 0 24px 60px rgba(50, 60, 90, .16), inset 0 1px 0 rgba(255, 255, 255, .72);
+  --rs-accent-text: color-mix(in srgb, var(--rs-accent, #0a84ff) 78%, #000000);
+  --rs-backdrop: rgba(60, 60, 67, .20);
+  --rs-code-bg: rgba(120, 120, 128, .14);
+  --rs-modal-bg: rgb(248 248 252 / .95);
+  --rs-modal-solid: #f5f5f7;
+  --resenha-ink: var(--rs-text);
+  --resenha-muted: var(--rs-text-2);
+  --resenha-faint: var(--rs-text-3);
+  --resenha-line: rgba(60, 60, 67, .16);
+  --resenha-line-strong: rgba(60, 60, 67, .28);
+  --resenha-glass: rgba(255, 255, 255, .62);
+  --resenha-glass-solid: var(--rs-modal-bg);
+  --resenha-glass-btn: rgba(120, 120, 128, .12);
+  --resenha-glass-btn-hover: rgba(120, 120, 128, .20);
+  --resenha-accent: var(--rs-accent, #0a84ff);
+  --resenha-accent-2: var(--rs-accent, #0a84ff);
+  --resenha-ok: #1b8a3c;
+  --resenha-warn: #b25e00;
+  --resenha-shadow: 0 26px 70px rgba(40, 50, 80, .22);
+  --rs-ambient-1: .12;
+  --rs-ambient-2: .08;
+}
+
+/* Tokens nativos/legados redirecionados para a paleta Apple (escuro). */
+html[data-rs-skin="apple"][data-resenha-skin="infinity"]:root {
+  --kit-accent: var(--rs-accent, #0a84ff) !important;
+  --kit-accent-hover: color-mix(in srgb, var(--rs-accent, #0a84ff) 84%, #ffffff) !important;
+  --kit-on-accent: #ffffff !important;
+  --kit-bg-base: #05060a !important;
+  --kit-bg-subtle: #0a0c12 !important;
+  --kit-bg-layer-01: #1c1c20 !important;
+  --kit-bg-layer-02: #26262b !important;
+  --kit-bg-layer-03: #313136 !important;
+  --kit-text-base: var(--rs-text) !important;
+  --kit-text-muted: var(--rs-text-2) !important;
+  --kit-text-faint: var(--rs-text-3) !important;
+  --kit-border-base: var(--rs-border-soft) !important;
+  --kit-border-strong: var(--rs-border-strong) !important;
+  --kit-danger: #ff453a !important;
+  --kit-warn: #ff9f0a !important;
+  --kit-success: #30d158 !important;
+  --studio-accent: var(--rs-accent-rgb, 10 132 255) !important;
+  --studio-tint: var(--rs-accent-rgb, 10 132 255) !important;
+  --studio-plot: var(--rs-accent, #0a84ff) !important;
+  --studio-mute: var(--rs-text-2) !important;
+  --studio-line: var(--rs-hairline) !important;
+  --studio-surface: var(--rs-card-bg) !important;
+  --studio-curve: cubic-bezier(.32, .72, 0, 1);
+  --gb-spring: cubic-bezier(.32, .72, 0, 1);
+  --gb-bounce: cubic-bezier(.34, 1.4, .64, 1);
+
+  --v2-background-bg-base: #05060a !important;
+  --v2-background-bg-deep: #0a0c12 !important;
+  --v2-background-bg-layer-01: #1c1c20 !important;
+  --v2-background-bg-layer-02: #26262b !important;
+  --v2-background-bg-layer-03: #313136 !important;
+  --v2-background-bg-layer-04: #3a3a40 !important;
+  --v2-background-bg-accent: var(--rs-accent, #0a84ff) !important;
+  --v2-background-bg-button-neutral: rgba(255, 255, 255, .08) !important;
+  --v2-text-text-base: var(--rs-text) !important;
+  --v2-text-text-muted: var(--rs-text-2) !important;
+  --v2-text-text-faint: var(--rs-text-3) !important;
+  --v2-text-text-accent: var(--rs-accent, #0a84ff) !important;
+  --v2-text-text-accent-hover: color-mix(in srgb, var(--rs-accent, #0a84ff) 82%, #ffffff) !important;
+  --v2-text-text-contrast: #ffffff !important;
+  --v2-text-text-code-accent: var(--rs-accent, #0a84ff) !important;
+  --v2-text-text-code-path: var(--rs-accent, #0a84ff) !important;
+  --v2-icon-icon-base: var(--rs-text) !important;
+  --v2-icon-icon-muted: var(--rs-text-2) !important;
+  --v2-icon-icon-faint: var(--rs-text-3) !important;
+  --v2-icon-icon-accent: var(--rs-accent, #0a84ff) !important;
+  --v2-icon-icon-contrast: #ffffff !important;
+  --v2-border-border-base: var(--rs-border-soft) !important;
+  --v2-border-border-muted: var(--rs-border-soft) !important;
+  --v2-border-border-strong: var(--rs-border-strong) !important;
+  --v2-border-border-focus: var(--rs-accent, #0a84ff) !important;
+  --font-family-sans: Inter, -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", ui-sans-serif, system-ui, sans-serif !important;
+  --font-family-mono: "SF Mono", ui-monospace, "Cascadia Mono", Consolas, monospace !important;
+}
+
+/* Tokens nativos/legados na aparência clara. */
+html[data-rs-skin="apple"][data-resenha-skin="infinity"][data-rs-appearance="light"]:root {
+  --kit-bg-base: #eceef4 !important;
+  --kit-bg-subtle: #f5f5f7 !important;
+  --kit-bg-layer-01: #ffffff !important;
+  --kit-bg-layer-02: #f2f2f7 !important;
+  --kit-bg-layer-03: #e5e5ea !important;
+  --kit-text-base: var(--rs-text) !important;
+  --kit-text-muted: var(--rs-text-2) !important;
+  --kit-text-faint: var(--rs-text-3) !important;
+  --kit-border-base: rgba(60, 60, 67, .14) !important;
+  --kit-border-strong: rgba(60, 60, 67, .26) !important;
+  --v2-background-bg-base: #eceef4 !important;
+  --v2-background-bg-deep: #e5e7ee !important;
+  --v2-background-bg-layer-01: #ffffff !important;
+  --v2-background-bg-layer-02: #f2f2f7 !important;
+  --v2-background-bg-layer-03: #e5e5ea !important;
+  --v2-background-bg-layer-04: #d1d1d6 !important;
+  --v2-background-bg-button-neutral: rgba(120, 120, 128, .12) !important;
+  --v2-text-text-contrast: #ffffff !important;
+  --v2-icon-icon-contrast: #ffffff !important;
+  --v2-text-text-base: var(--rs-text) !important;
+  --v2-text-text-muted: var(--rs-text-2) !important;
+  --v2-text-text-faint: var(--rs-text-3) !important;
+  --v2-icon-icon-base: var(--rs-text) !important;
+  --v2-icon-icon-muted: var(--rs-text-2) !important;
+  --v2-icon-icon-faint: var(--rs-text-3) !important;
+  --v2-border-border-base: rgba(60, 60, 67, .14) !important;
+  --v2-border-border-muted: rgba(60, 60, 67, .12) !important;
+  --v2-border-border-strong: rgba(60, 60, 67, .24) !important;
+}
+
+/* ---------------------------------------------------------------- base ---- */
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] body {
+  background: var(--rs-page-bg) !important;
+  color: var(--rs-text);
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", ui-sans-serif, system-ui, sans-serif !important;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #root {
+  position: relative;
+  z-index: 1;
+  background: transparent !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] main,
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] [data-component="new-session"],
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] [data-component="new-session"] > div {
+  background: transparent !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] :is(main, aside, .settings-screen, .rs-panel, .rso) {
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] ::selection {
+  background: rgb(var(--rs-accent-rgb, 10 132 255) / .34);
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] :focus-visible {
+  outline-color: rgb(var(--rs-accent-rgb, 10 132 255) / .80) !important;
+}
+
+/* ------------------------------------------------- remove o visual legado -- */
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] :is(
+  #resenha-wallpaper,
+  #resenha-shade,
+  .gb-void-ambient,
+  .gb-color-wave,
+  .gb-composer-halo-canvas,
+  .gb-v6-sb-pixel-mark,
+  .gb-v6-sb-badge,
+  .gb-v6-sb-last-login,
+  .gb-v6-sb-banner,
+  .gb-inf-settings-footer,
+  .resenha-settings-section,
+  [data-resenha-settings],
+  .gb-ap-panel,
+  [data-gb-ap-panel]
+) {
+  display: none !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .gb-v6-sb-greeting {
+  border-bottom: 1px solid var(--rs-hairline) !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #vertical-tabs-sidebar [data-slot="vertical-tabs-mount"]::before {
+  display: none !important;
+}
+
+/* ------------------------------------------------------- papel de parede -- */
+#rs-wallpaper {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  background: var(--rs-page-bg, #05060a);
+  isolation: isolate;
+}
+#rs-wallpaper .rs-wall-art {
+  position: absolute;
+  inset: -6%;
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+  filter: blur(var(--rs-wall-blur, 0px));
+  transform: scale(1.08) translate3d(0, 0, 0);
+  will-change: transform;
+  transition: filter .35s ease, opacity .45s ease;
+}
+#rs-wallpaper::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgb(var(--rs-wall-dim-rgb, 3 5 12) / var(--rs-wall-dim, .18));
+  transition: background .3s ease;
+}
+/* No tema claro o fundo recebe uma película clara para o texto escuro ficar legível. */
+html[data-rs-skin="apple"][data-rs-appearance="light"] #rs-wallpaper::after {
+  background: rgb(var(--rs-wall-dim-rgb) / calc(var(--rs-wall-dim, .18) * .55 + .46));
+}
+#rs-wallpaper[data-wall="custom"] .rs-wall-art {
+  background-color: #0a0c12;
+}
+html[data-rs-drift="on"] #rs-wallpaper .rs-wall-art {
+  animation: rs-wall-drift 52s ease-in-out infinite alternate;
+}
+/* So translate: o compositor move a camada sem re-rasterizar (scale/rotate a cada frame custa GPU). */
+@keyframes rs-wall-drift {
+  0%   { transform: scale(1.08) translate3d(-1.2%, -1%, 0); }
+  50%  { transform: scale(1.08) translate3d(1%, .6%, 0); }
+  100% { transform: scale(1.08) translate3d(1.4%, -1.2%, 0); }
+}
+/* Janela sem foco/oculta: pausa a deriva do papel de parede. */
+html[data-rs-skin="apple"][data-rs-active="off"] #rs-wallpaper .rs-wall-art {
+  animation-play-state: paused !important;
+}
+
+/* Gradientes embutidos (também usados nas miniaturas da Personalização). */
+.rs-grad-aurora {
+  background-color: #050812;
+  background-image:
+    radial-gradient(80% 90% at 12% 8%, rgba(10, 132, 255, .95) 0%, rgba(10, 132, 255, 0) 58%),
+    radial-gradient(70% 80% at 88% 18%, rgba(140, 82, 255, .88) 0%, rgba(140, 82, 255, 0) 60%),
+    radial-gradient(75% 85% at 78% 92%, rgba(0, 199, 190, .72) 0%, rgba(0, 199, 190, 0) 62%),
+    radial-gradient(70% 80% at 22% 88%, rgba(48, 209, 88, .42) 0%, rgba(48, 209, 88, 0) 60%),
+    linear-gradient(160deg, #060b1c 0%, #04050c 100%);
+}
+.rs-grad-ventura {
+  background-color: #12070e;
+  background-image:
+    radial-gradient(75% 85% at 82% 14%, rgba(255, 122, 60, .95) 0%, rgba(255, 122, 60, 0) 58%),
+    radial-gradient(80% 90% at 16% 72%, rgba(255, 55, 95, .88) 0%, rgba(255, 55, 95, 0) 62%),
+    radial-gradient(75% 80% at 62% 100%, rgba(124, 58, 237, .82) 0%, rgba(124, 58, 237, 0) 62%),
+    radial-gradient(60% 70% at 8% 4%, rgba(255, 196, 87, .55) 0%, rgba(255, 196, 87, 0) 60%),
+    linear-gradient(150deg, #1a0a14 0%, #0a050b 100%);
+}
+.rs-grad-sonoma {
+  background-color: #04110f;
+  background-image:
+    radial-gradient(80% 90% at 18% 14%, rgba(20, 184, 166, .90) 0%, rgba(20, 184, 166, 0) 58%),
+    radial-gradient(75% 85% at 88% 22%, rgba(14, 165, 233, .82) 0%, rgba(14, 165, 233, 0) 60%),
+    radial-gradient(80% 90% at 72% 94%, rgba(67, 56, 202, .84) 0%, rgba(67, 56, 202, 0) 62%),
+    radial-gradient(55% 65% at 12% 96%, rgba(132, 204, 22, .40) 0%, rgba(132, 204, 22, 0) 60%),
+    linear-gradient(165deg, #061a18 0%, #03080a 100%);
+}
+.rs-grad-sequoia {
+  background-color: #050a1a;
+  background-image:
+    radial-gradient(85% 95% at 50% 105%, rgba(255, 159, 10, .58) 0%, rgba(255, 159, 10, 0) 52%),
+    radial-gradient(80% 90% at 16% 12%, rgba(10, 132, 255, .95) 0%, rgba(10, 132, 255, 0) 58%),
+    radial-gradient(70% 80% at 86% 28%, rgba(94, 92, 230, .86) 0%, rgba(94, 92, 230, 0) 60%),
+    radial-gradient(65% 75% at 70% 8%, rgba(100, 210, 255, .55) 0%, rgba(100, 210, 255, 0) 58%),
+    linear-gradient(170deg, #071126 0%, #04050c 100%);
+}
+.rs-grad-monterey {
+  background-color: #0a0618;
+  background-image:
+    radial-gradient(80% 90% at 16% 18%, rgba(168, 85, 247, .92) 0%, rgba(168, 85, 247, 0) 58%),
+    radial-gradient(75% 85% at 86% 20%, rgba(59, 130, 246, .88) 0%, rgba(59, 130, 246, 0) 60%),
+    radial-gradient(75% 85% at 76% 92%, rgba(236, 72, 153, .74) 0%, rgba(236, 72, 153, 0) 60%),
+    radial-gradient(60% 70% at 24% 96%, rgba(34, 211, 238, .56) 0%, rgba(34, 211, 238, 0) 60%),
+    linear-gradient(155deg, #120b28 0%, #06040d 100%);
+}
+.rs-grad-midnight {
+  background-color: #03050c;
+  background-image:
+    radial-gradient(85% 95% at 24% 12%, rgba(29, 78, 216, .62) 0%, rgba(29, 78, 216, 0) 58%),
+    radial-gradient(75% 85% at 86% 82%, rgba(30, 64, 175, .55) 0%, rgba(30, 64, 175, 0) 60%),
+    radial-gradient(60% 70% at 62% 36%, rgba(56, 189, 248, .24) 0%, rgba(56, 189, 248, 0) 60%),
+    linear-gradient(170deg, #050918 0%, #020308 100%);
+}
+.rs-grad-dawn {
+  background-color: #140812;
+  background-image:
+    radial-gradient(80% 90% at 80% 16%, rgba(255, 122, 89, .92) 0%, rgba(255, 122, 89, 0) 58%),
+    radial-gradient(75% 85% at 18% 26%, rgba(244, 114, 182, .72) 0%, rgba(244, 114, 182, 0) 60%),
+    radial-gradient(80% 90% at 62% 96%, rgba(124, 58, 237, .80) 0%, rgba(124, 58, 237, 0) 62%),
+    radial-gradient(55% 65% at 10% 92%, rgba(251, 191, 36, .46) 0%, rgba(251, 191, 36, 0) 60%),
+    linear-gradient(160deg, #1b0c16 0%, #08050c 100%);
+}
+.rs-grad-graphite {
+  background-color: #0a0b0d;
+  background-image:
+    radial-gradient(85% 95% at 18% 10%, rgba(88, 92, 102, .60) 0%, rgba(88, 92, 102, 0) 58%),
+    radial-gradient(75% 85% at 88% 22%, rgba(58, 61, 70, .62) 0%, rgba(58, 61, 70, 0) 60%),
+    radial-gradient(80% 90% at 74% 96%, rgba(44, 46, 53, .68) 0%, rgba(44, 46, 53, 0) 62%),
+    linear-gradient(165deg, #17181c 0%, #08090b 100%);
+}
+
+/* ============================================================== sidebar === */
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #vertical-tabs-sidebar {
+  background: transparent !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #vertical-tabs-sidebar [data-slot="vertical-tabs-mount"] {
+  padding: 15px 13px 12px !important;
+  background:
+    linear-gradient(180deg, var(--rs-sheen-top), transparent 150px),
+    var(--rs-sidebar-bg) !important;
+  border: 1px solid var(--rs-border) !important;
+  border-radius: calc(var(--rs-radius, 16px) + 6px) !important;
+  box-shadow: var(--rs-sidebar-shadow) !important;
+  -webkit-backdrop-filter: blur(var(--rs-blur)) saturate(var(--rs-sat)) !important;
+  backdrop-filter: blur(var(--rs-blur)) saturate(var(--rs-sat)) !important;
+  transition: background .25s ease, border-color .25s ease;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #vertical-tabs-sidebar [data-slot="vertical-tabs-mount"]::-webkit-scrollbar {
+  width: 0; height: 0;
+}
+
+/* marca */
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .gb-v6-sb-brand-row {
+  padding: 1px 2px 11px !important;
+  border-bottom: 1px solid var(--rs-hairline) !important;
+  gap: 6px !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .gb-v6-sb-brand {
+  gap: 10px !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .gb-v6-sb-logo-box {
+  width: 32px !important;
+  height: 32px !important;
+  border-radius: 9px !important;
+  background: transparent !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .gb-v6-sb-logo-img {
+  width: 32px !important;
+  height: 32px !important;
+  border-radius: 9px !important;
+  object-fit: contain !important;
+  image-rendering: auto !important;
+  animation: none !important;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, .40));
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .gb-v6-sb-brand-name {
+  color: var(--rs-text) !important;
+  font-size: 14.5px !important;
+  font-weight: 650 !important;
+  letter-spacing: -.02em !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .gb-v6-sb-collapse-btn {
+  width: 28px !important;
+  height: 28px !important;
+  border-radius: 8px !important;
+  border: 0 !important;
+  background: transparent !important;
+  color: var(--rs-text-2) !important;
+  transition: background .15s ease, color .15s ease !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .gb-v6-sb-collapse-btn:hover {
+  background: var(--rs-fill) !important;
+  color: var(--rs-text) !important;
+  border: 0 !important;
+}
+
+/* saudação compacta */
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .gb-v6-sb-greeting {
+  gap: 0 !important;
+  margin: 0 0 6px !important;
+  padding: 13px 3px 12px !important;
+  border-bottom: 1px solid var(--rs-hairline) !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .gb-v6-sb-greeting-top {
+  gap: 11px !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .gb-v6-sb-avatar-wrap {
+  width: 38px !important;
+  height: 38px !important;
+  padding: 0 !important;
+  border-radius: 50% !important;
+  background: linear-gradient(140deg, var(--rs-accent, #0a84ff), color-mix(in srgb, var(--rs-accent-2, #bf5af2) 70%, #ffffff)) !important;
+  box-shadow: 0 0 0 2px rgb(255 255 255 / .10), 0 6px 16px rgba(0, 0, 0, .28) !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .gb-v6-sb-avatar {
+  border-radius: 50% !important;
+  padding: 2px !important;
+  image-rendering: auto !important;
+  background: var(--rs-page-bg) !important;
+  box-sizing: border-box !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .gb-v6-sb-avatar-dot {
+  right: -1px !important;
+  bottom: -1px !important;
+  width: 10px !important;
+  height: 10px !important;
+  border-radius: 50% !important;
+  border: 2px solid var(--rs-page-bg) !important;
+  background: #30d158 !important;
+  box-shadow: none !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .gb-v6-sb-welcome-kicker {
+  color: var(--rs-text-2) !important;
+  font-size: 11.5px !important;
+  line-height: 15px !important;
+  font-weight: 500 !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .gb-v6-sb-welcome-name {
+  color: var(--rs-text) !important;
+  font-size: 16px !important;
+  line-height: 21px !important;
+  font-weight: 650 !important;
+  letter-spacing: -.02em !important;
+  transition: none !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .gb-v6-sb-greeting:hover .gb-v6-sb-welcome-name {
+  color: var(--rs-text) !important;
+}
+
+/* navegação principal */
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .gb-v6-sb-nav {
+  gap: 6px !important;
+  padding: 8px 0 4px !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .gb-v6-sb-group {
+  gap: 1px !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .gb-v6-sb-group-label {
+  padding: 5px 10px 5px !important;
+  color: var(--rs-text-3) !important;
+  font-size: 10.5px !important;
+  font-weight: 650 !important;
+  letter-spacing: .07em !important;
+  text-transform: uppercase !important;
+  line-height: 14px !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .gb-v6-sb-group-label::before,
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .gb-v6-sb-group-label::after {
+  display: none !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .gb-v6-sb-row {
+  height: 34px !important;
+  padding: 0 10px !important;
+  gap: 10px !important;
+  border-radius: 9px !important;
+  background: transparent !important;
+  color: var(--rs-text-2) !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  letter-spacing: -.01em !important;
+  translate: none !important;
+  transition: background-color .15s ease, color .15s ease !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .gb-v6-sb-row:hover {
+  background: var(--rs-fill) !important;
+  color: var(--rs-text) !important;
+  translate: none !important;
+  transform: none !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .gb-v6-sb-row:active {
+  background: var(--rs-fill-hover) !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .gb-v6-sb-row-icon {
+  width: 18px !important;
+  height: 18px !important;
+  color: var(--rs-text-2) !important;
+  opacity: .88;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .gb-v6-sb-row:hover .gb-v6-sb-row-icon {
+  color: var(--rs-text) !important;
+  opacity: 1;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .gb-v6-sb-row-icon svg {
+  width: 17px !important;
+  height: 17px !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .gb-v6-sb-footer {
+  margin-top: auto !important;
+  padding-top: 9px !important;
+  border-top: 1px solid var(--rs-hairline) !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .gb-v6-sb-footer .gb-v6-sb-row:last-child {
+  color: var(--rs-text) !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .gb-v6-sb-footer .gb-v6-sb-row:last-child .gb-v6-sb-row-icon {
+  color: var(--rs-text) !important;
+  opacity: 1;
+}
+
+/* sessões nativas na barra lateral */
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #vertical-tabs-sidebar [vertical-tabs] {
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #vertical-tabs-sidebar [vertical-tabs] [titlebar-tab-item] {
+  margin: 1px 0 !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #vertical-tabs-sidebar [vertical-tabs] [titlebar-tab-item] a[tab-link] {
+  height: 32px !important;
+  padding: 0 9px !important;
+  border-radius: 9px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--rs-text-2) !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  transition: background-color .15s ease, color .15s ease !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #vertical-tabs-sidebar [vertical-tabs] [titlebar-tab-item] a[tab-link]:hover {
+  background: var(--rs-fill) !important;
+  color: var(--rs-text) !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #vertical-tabs-sidebar [vertical-tabs] :is(
+  a[tab-link][data-active="true"],
+  a[tab-link][aria-current="page"],
+  a[tab-link][data-selected="true"],
+  [titlebar-tab-item]:has(a[data-active="true"]) a[tab-link]
+) {
+  background: var(--rs-fill-hover) !important;
+  color: var(--rs-text) !important;
+  font-weight: 600 !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #vertical-tabs-sidebar [vertical-tabs] [tab-close] button {
+  color: var(--rs-text-3) !important;
+  border-radius: 6px !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #vertical-tabs-sidebar [vertical-tabs] [tab-close] button:hover {
+  color: var(--rs-text) !important;
+  background: var(--rs-fill) !important;
+}
+
+/* rail quando a barra está recolhida */
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #vertical-tabs-sidebar[data-state="closed"] {
+  width: 72px !important;
+  min-width: 72px !important;
+  max-width: 72px !important;
+  flex: 0 0 72px !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #vertical-tabs-sidebar[data-state="closed"] > .gb-v6-sb-rail {
+  inset: 8px 4px 8px 8px !important;
+  border: 1px solid var(--rs-border) !important;
+  border-radius: calc(var(--rs-radius, 16px) + 6px) !important;
+  background:
+    linear-gradient(180deg, var(--rs-sheen-top), transparent 150px),
+    var(--rs-sidebar-bg) !important;
+  box-shadow: var(--rs-sidebar-shadow) !important;
+  -webkit-backdrop-filter: blur(var(--rs-blur)) saturate(var(--rs-sat)) !important;
+  backdrop-filter: blur(var(--rs-blur)) saturate(var(--rs-sat)) !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .gb-v6-sb-rail-logo img {
+  image-rendering: auto !important;
+  border-radius: 8px !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .gb-v6-sb-rail-expand {
+  border: 0 !important;
+  background: var(--rs-fill) !important;
+  color: var(--rs-text) !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .gb-v6-sb-rail-btn {
+  border-radius: 10px !important;
+  color: var(--rs-text-2) !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .gb-v6-sb-rail-btn:hover {
+  background: var(--rs-fill) !important;
+  color: var(--rs-text) !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .gb-v6-sb-rail-foot .gb-v6-sb-rail-btn {
+  color: var(--rs-text) !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .gb-v6-sb-rail-avatar {
+  border-radius: 50% !important;
+  border-color: var(--rs-border-soft) !important;
+  image-rendering: auto !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .gb-v6-sb-rail-avatar img {
+  image-rendering: auto !important;
+}
+
+/* ============================================================ tela inicial = */
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .gb-home-anchor {
+  top: 13% !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .gb-hero-stage {
+  gap: 16px !important;
+  margin-bottom: 22px !important;
+  animation: rs-fade-up .55s cubic-bezier(.32, .72, 0, 1) both !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .gb-hero-logo-wrap {
+  width: 86px !important;
+  height: 86px !important;
+  animation: none !important;
+  transition: transform .3s cubic-bezier(.32, .72, 0, 1) !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .gb-hero-logo-wrap:hover {
+  transform: translateY(-2px) scale(1.04) !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .gb-hero-logo-wrap:active {
+  transform: scale(.97) !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .gb-hero-logo-aura,
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .gb-hero-logo-slice {
+  display: none !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .gb-hero-logo-wrap[data-infinity] .gb-hero-logo-img,
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .gb-hero-logo-img {
+  position: relative !important;
+  inset: auto !important;
+  width: 86px !important;
+  height: 86px !important;
+  max-width: none !important;
+  border-radius: 23px !important;
+  object-fit: contain !important;
+  image-rendering: auto !important;
+  filter: drop-shadow(0 16px 32px rgba(0, 0, 0, .42)) drop-shadow(0 0 26px rgb(var(--rs-accent-rgb) / .16)) !important;
+  transition: filter .3s ease !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .gb-hero-logo-wrap:hover .gb-hero-logo-img {
+  filter: drop-shadow(0 18px 36px rgba(0, 0, 0, .48)) drop-shadow(0 0 34px rgb(var(--rs-accent-rgb) / .26)) !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .gb-glitch-title-row {
+  transform: none !important;
+  transition: none !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .gb-glitch-title {
+  color: var(--rs-text) !important;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif !important;
+  font-size: clamp(30px, 3.1vw, 38px) !important;
+  font-weight: 680 !important;
+  line-height: 1.08 !important;
+  letter-spacing: -.035em !important;
+  text-shadow: none !important;
+  transition: none !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .gb-glitch-title-row:hover {
+  transform: none !important;
+}
+@keyframes rs-fade-up {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* =============================================================== composer = */
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] [data-slot="new-session-composer"] {
+  animation: rs-fade-up .55s cubic-bezier(.32, .72, 0, 1) 70ms both !important;
+  filter: none !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] [data-slot="new-session-composer"]::after {
+  display: none !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] form[data-component="composer"] {
+  overflow: hidden !important;
+  border: 1px solid var(--rs-border) !important;
+  border-radius: calc(var(--rs-radius, 16px) + 10px) !important;
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / calc(var(--rs-sheen, 1) * .075)), transparent 130px),
+    var(--rs-composer-bg) !important;
+  -webkit-backdrop-filter: blur(var(--rs-blur)) saturate(var(--rs-sat)) !important;
+  backdrop-filter: blur(var(--rs-blur)) saturate(var(--rs-sat)) !important;
+  box-shadow: var(--rs-shadow), inset 0 1px 0 rgb(255 255 255 / calc(var(--rs-sheen, 1) * .10)) !important;
+  animation: none !important;
+  transition: border-color .18s ease, box-shadow .18s ease, background .25s ease !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] form[data-component="composer"]::after {
+  display: none !important;
+  animation: none !important;
+  opacity: 0 !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] form[data-component="composer"]:focus-within {
+  border-color: rgb(var(--rs-accent-rgb) / .55) !important;
+  box-shadow:
+    0 0 0 3px rgb(var(--rs-accent-rgb) / .16),
+    var(--rs-shadow),
+    inset 0 1px 0 rgb(255 255 255 / calc(var(--rs-sheen, 1) * .12)) !important;
+  animation: none !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] form[data-component="composer"] > div {
+  background: transparent !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] [data-component="composer-editor"] {
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif !important;
+  font-size: 14px !important;
+  line-height: 1.5 !important;
+  color: var(--rs-text) !important;
+}
+
+/* barra de ferramentas do compositor */
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-tools {
+  padding: 9px 10px 7px !important;
+  gap: 5px !important;
+  border-bottom: 1px solid var(--rs-hairline) !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  box-shadow: none !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-tools button {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: 27px !important;
+  min-height: 27px !important;
+  padding: 0 11px !important;
+  border-radius: 999px !important;
+  border: 1px solid var(--rs-border-soft) !important;
+  background: var(--rs-fill) !important;
+  color: var(--rs-text) !important;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
+  font-size: 11.5px !important;
+  font-weight: 560 !important;
+  line-height: 1 !important;
+  letter-spacing: -.005em !important;
+  box-shadow: none !important;
+  transition: background-color .15s ease, border-color .15s ease, color .15s ease, box-shadow .15s ease, transform .12s ease !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-tools button:hover {
+  background: var(--rs-fill-hover) !important;
+  border-color: var(--rs-border-strong) !important;
+  color: var(--rs-text) !important;
+  box-shadow: none !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-tools button:active {
+  transform: scale(.97) !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-tools .resenha-proxy {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  height: 27px !important;
+  min-height: 27px !important;
+  padding: 0 10px !important;
+  border-radius: 999px !important;
+  border: 1px solid var(--rs-border-soft) !important;
+  background: var(--rs-fill) !important;
+  color: var(--rs-text-2) !important;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
+  font-size: 10px !important;
+  font-weight: 650 !important;
+  letter-spacing: .05em !important;
+  line-height: 1 !important;
+  box-shadow: none !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-tools .resenha-proxy::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--rs-text-3);
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-tools .resenha-proxy[data-state="on"] {
+  color: var(--rs-text) !important;
+  border-color: rgba(48, 209, 88, .30) !important;
+  background: rgba(48, 209, 88, .10) !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-tools .resenha-proxy[data-state="on"]::before {
+  background: #30d158;
+  box-shadow: 0 0 8px rgba(48, 209, 88, .65);
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-tools .resenha-proxy[data-state="off"] {
+  color: var(--rs-text) !important;
+  border-color: rgba(255, 159, 10, .32) !important;
+  background: rgba(255, 159, 10, .10) !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-tools .resenha-proxy[data-state="off"]::before {
+  background: #ff9f0a;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-tools .resenha-proxy[data-state="system"] {
+  color: var(--rs-text) !important;
+  border-color: rgb(var(--rs-accent-rgb) / .30) !important;
+  background: rgb(var(--rs-accent-rgb) / .10) !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-tools .resenha-proxy[data-state="system"]::before {
+  background: var(--rs-accent);
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-tools .resenha-jailbreak {
+  background: var(--rs-accent) !important;
+  border-color: transparent !important;
+  color: #ffffff !important;
+  font-weight: 620 !important;
+  box-shadow: 0 2px 10px rgb(var(--rs-accent-rgb) / .32), inset 0 1px 0 rgba(255, 255, 255, .22) !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-tools .resenha-jailbreak:hover {
+  background: color-mix(in srgb, var(--rs-accent) 88%, #ffffff) !important;
+  border-color: transparent !important;
+  color: #ffffff !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-tools .resenha-autowarp[aria-pressed="true"] {
+  color: var(--rs-accent-text) !important;
+  border-color: rgb(var(--rs-accent-rgb) / .38) !important;
+  background: rgb(var(--rs-accent-rgb) / .14) !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-tools .resenha-autowarp[aria-pressed="true"]::after {
+  background: var(--rs-accent) !important;
+  box-shadow: 0 0 8px rgb(var(--rs-accent-rgb) / .70) !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-tools .resenha-jailbreak-lib[data-active="true"] {
+  color: #30d158 !important;
+  border-color: rgba(48, 209, 88, .38) !important;
+  background: rgba(48, 209, 88, .11) !important;
+}
+html[data-rs-skin="apple"][data-rs-appearance="light"] .resenha-tools .resenha-jailbreak-lib[data-active="true"] {
+  color: #1b8a3c !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-tools .resenha-system[aria-pressed="true"] {
+  color: var(--rs-accent-text) !important;
+  border-color: rgb(var(--rs-accent-rgb) / .34) !important;
+  background: rgb(var(--rs-accent-rgb) / .12) !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-tools .resenha-net-pill {
+  height: 27px !important;
+  padding: 0 10px !important;
+  border-radius: 999px !important;
+  border: 1px solid var(--rs-border-soft) !important;
+  background: var(--rs-fill) !important;
+  color: var(--rs-text) !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-tools .resenha-net-pill:hover {
+  background: var(--rs-fill-hover) !important;
+  border-color: var(--rs-border-strong) !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-tools .resenha-net-label {
+  color: var(--rs-text-3) !important;
+  font-size: 9.5px !important;
+  letter-spacing: .05em !important;
+  text-transform: uppercase;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-tools .resenha-net-state {
+  color: var(--rs-accent-text) !important;
+  font-weight: 700 !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-tools-sep {
+  background: var(--rs-hairline) !important;
+}
+
+/* controles nativos dentro do compositor */
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] [data-slot="composer-actions"] {
+  gap: 4px !important;
+  padding-right: 8px !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-mic {
+  width: 30px !important;
+  height: 30px !important;
+  border-radius: 50% !important;
+  border: 0 !important;
+  background: transparent !important;
+  color: var(--rs-text-2) !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-mic:hover {
+  background: var(--rs-fill) !important;
+  color: var(--rs-text) !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] [data-slot="composer-actions"] > button[icon-button-v2] {
+  width: 30px !important;
+  height: 30px !important;
+  border-radius: 50% !important;
+  border: 0 !important;
+  background: var(--rs-accent) !important;
+  color: #ffffff !important;
+  box-shadow: 0 3px 10px rgb(var(--rs-accent-rgb) / .34) !important;
+  transition: background-color .15s ease, transform .12s ease, opacity .15s ease !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] [data-slot="composer-actions"] > button[icon-button-v2]:hover {
+  background: color-mix(in srgb, var(--rs-accent) 86%, #ffffff) !important;
+  transform: scale(1.05);
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] [data-slot="composer-actions"] > button[icon-button-v2]:disabled {
+  background: var(--rs-fill) !important;
+  color: var(--rs-text-3) !important;
+  box-shadow: none !important;
+  opacity: 1 !important;
+}
+
+/* rodapé do compositor (projeto + caminho) */
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] [data-component="new-session"] [data-component="project-avatar-v2"] [project-avatar-surface] {
+  border-radius: 50% !important;
+  background: rgb(var(--rs-accent-rgb) / .20) !important;
+  color: var(--rs-accent-text) !important;
+  font-weight: 650 !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] [data-component="new-session-location-path"],
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] [data-component="new-session-location-path"] * {
+  color: var(--rs-text-3) !important;
+  font-size: 11.5px !important;
+}
+
+/* ================================================== Configurações (janela) */
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen {
+  margin: 0 !important;
+  padding: 10px 12px 10px 2px !important;
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen > .settings {
+  gap: 12px !important;
+  padding: 0 !important;
+  width: 100% !important;
+  max-width: 1120px !important;
+  margin: 0 auto !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen .settings-sidebar {
+  width: clamp(212px, 23cqw, 244px) !important;
+  padding: 0 !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen .settings-sidebar .settings-nav {
+  gap: 8px !important;
+  padding: 13px 11px !important;
+  background:
+    linear-gradient(180deg, var(--rs-sheen-top), transparent 130px),
+    var(--rs-sidebar-bg) !important;
+  border: 1px solid var(--rs-border) !important;
+  border-radius: calc(var(--rs-radius, 16px) + 6px) !important;
+  box-shadow: var(--rs-sidebar-shadow) !important;
+  -webkit-backdrop-filter: blur(var(--rs-blur)) saturate(var(--rs-sat)) !important;
+  backdrop-filter: blur(var(--rs-blur)) saturate(var(--rs-sat)) !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen .settings-nav > .settings-back {
+  min-height: 34px !important;
+  gap: 8px !important;
+  padding: 0 9px !important;
+  border-radius: 9px !important;
+  color: var(--rs-text-2) !important;
+  font-size: 12.5px !important;
+  font-weight: 540 !important;
+  letter-spacing: -.005em !important;
+  transition: background-color .15s ease, color .15s ease !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen .settings-nav > .settings-back:hover {
+  color: var(--rs-text) !important;
+  background: var(--rs-fill) !important;
+  transform: none !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen .settings-nav > .settings-back svg {
+  width: 15px !important;
+  height: 15px !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen .settings-nav .settings-search [data-component="text-input-v2"] {
+  min-height: 32px !important;
+  border-radius: 9px !important;
+  background: var(--rs-fill) !important;
+  border: 1px solid var(--rs-hairline) !important;
+  box-shadow: none !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen .settings-nav .settings-search [data-component="text-input-v2"]:is(:hover, :focus-within) {
+  background: var(--rs-fill-hover) !important;
+  border-color: rgb(var(--rs-accent-rgb) / .50) !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen .settings-nav .settings-search input {
+  color: var(--rs-text) !important;
+  font-size: 12.5px !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen .settings-nav .settings-search input::placeholder {
+  color: var(--rs-text-3) !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen .settings-nav .settings-search [data-slot="text-input-v2-leading-icon"] {
+  color: var(--rs-text-3) !important;
+}
+
+/* grupos e gatilhos da navegação lateral */
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen .settings-nav-groups {
+  padding: 2px 1px 6px !important;
+  scrollbar-color: var(--rs-border-strong) transparent !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen .settings-nav-groups::-webkit-scrollbar-thumb {
+  background: var(--rs-border-strong) !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen .settings-nav-groups > .settings-nav-group {
+  gap: 2px !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen .settings-nav-groups > .settings-nav-group + .settings-nav-group {
+  margin-top: 8px !important;
+  padding-top: 8px !important;
+  border-top: 1px solid var(--rs-hairline) !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen .settings-nav-groups > .settings-nav-group:is(
+  :has(> [data-value="general"]),
+  :has(> [data-value="providers"]),
+  :has(> [data-value="about"]),
+  .rs-nav-group
+)::before {
+  min-height: 0 !important;
+  padding: 8px 10px 4px !important;
+  color: var(--rs-text-3) !important;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
+  font-size: 10.5px !important;
+  font-weight: 650 !important;
+  line-height: 14px !important;
+  letter-spacing: .07em !important;
+  text-transform: uppercase !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen .settings-nav-groups > .settings-nav-group.rs-nav-group::before {
+  content: "Interface";
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen .settings-nav-groups > .settings-nav-group.rs-nav-group {
+  padding-bottom: 0 !important;
+  margin-bottom: 0 !important;
+  border-bottom: 0 !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen .settings-nav .rs-nav-group:has(+ .settings-nav-group) {
+  border-bottom: 0 !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen .settings-nav-groups [data-slot="tabs-v2-trigger-wrapper"] {
+  min-height: 33px !important;
+  border-radius: 9px !important;
+  transition: background-color .15s ease !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen .settings-nav-groups [data-slot="tabs-v2-trigger-wrapper"]:hover {
+  transform: none !important;
+  background: transparent !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen .settings-nav-groups [data-slot="tabs-v2-trigger-wrapper"]:has([data-selected]),
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen .settings-nav-groups [data-slot="tabs-v2-trigger-wrapper"]:has([aria-selected="true"]) {
+  background: transparent !important;
+  box-shadow: none !important;
+  border-radius: 9px !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen .settings-nav-groups [data-slot="tabs-v2-trigger"] {
+  min-height: 33px !important;
+  gap: 9px !important;
+  padding: 0 10px !important;
+  border: 0 !important;
+  border-radius: 9px !important;
+  background: transparent !important;
+  color: var(--rs-text-2) !important;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  letter-spacing: -.008em !important;
+  box-shadow: none !important;
+  transition: background-color .15s ease, color .15s ease !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen .settings-nav-groups [data-slot="tabs-v2-trigger"]:hover {
+  color: var(--rs-text) !important;
+  background: var(--rs-fill) !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen .settings-nav-groups [data-slot="tabs-v2-trigger"]:is([data-selected], [aria-selected="true"]),
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen:not([data-rs-open="1"]) .rs-nav-group [data-slot="tabs-v2-trigger"][aria-selected="true"] {
+  color: var(--rs-accent-text) !important;
+  background: rgb(var(--rs-accent-rgb) / .17) !important;
+  box-shadow: inset 0 0 0 1px rgb(var(--rs-accent-rgb) / .10) !important;
+  font-weight: 620 !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen .settings-nav-groups [data-slot="tabs-v2-trigger"] svg {
+  width: 16px !important;
+  height: 16px !important;
+  opacity: .9 !important;
+  color: currentColor !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen .settings-nav-groups [data-slot="tabs-v2-trigger"]:is([data-selected], [aria-selected="true"]) svg {
+  color: var(--rs-accent-text) !important;
+  opacity: 1 !important;
+}
+/* a aba legada de aparência some; a Personalização assume o papel */
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen .settings-nav-groups [data-slot="tabs-v2-trigger-wrapper"]:has([data-gb-ap-trigger="1"]),
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen .settings-nav [data-gb-ap-trigger="1"] {
+  display: none !important;
+}
+/* com a Personalização aberta, só ela fica selecionada na navegação */
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen[data-rs-open="1"] .settings-nav-groups .settings-nav-group:not(.rs-nav-group) [data-slot="tabs-v2-trigger"]:is([data-selected], [aria-selected="true"]) {
+  color: var(--rs-text-2) !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  font-weight: 500 !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen[data-rs-open="1"] .settings-nav-groups .settings-nav-group:not(.rs-nav-group) [data-slot="tabs-v2-trigger"]:is([data-selected], [aria-selected="true"]) svg {
+  color: currentColor !important;
+  opacity: .9 !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen[data-rs-open="1"] .settings-nav-groups .settings-nav-group:not(.rs-nav-group) [data-slot="tabs-v2-trigger-wrapper"]:has([data-selected]) {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+/* gatilho Personalização (injetado) */
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen .rs-nav-group .rs-nav-wrap {
+  display: flex;
+  width: 100%;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen .rs-nav-group [data-rs-trigger="1"] {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 9px !important;
+  width: 100% !important;
+  min-height: 33px !important;
+  padding: 0 10px !important;
+  border: 0 !important;
+  border-radius: 9px !important;
+  background: transparent !important;
+  color: var(--rs-text-2) !important;
+  box-shadow: none !important;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  letter-spacing: -.008em !important;
+  cursor: pointer;
+  transition: background-color .15s ease, color .15s ease !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen .rs-nav-group [data-rs-trigger="1"]:hover {
+  background: var(--rs-fill) !important;
+  color: var(--rs-text) !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen[data-rs-open="1"] .rs-nav-group [data-rs-trigger="1"] {
+  background: rgb(var(--rs-accent-rgb) / .17) !important;
+  color: var(--rs-accent-text) !important;
+  box-shadow: inset 0 0 0 1px rgb(var(--rs-accent-rgb) / .10) !important;
+  font-weight: 620 !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen .rs-nav-group [data-rs-trigger="1"] svg {
+  width: 16px !important;
+  height: 16px !important;
+  flex: 0 0 16px;
+  color: currentColor !important;
+  opacity: .9;
+}
+
+/* painel de conteúdo (vidro) */
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen .settings-content {
+  flex: 1 1 auto !important;
+  max-width: none !important;
+  min-width: 0 !important;
+  padding: 0 !important;
+  position: relative;
+  overflow: hidden !important;
+  background:
+    linear-gradient(180deg, var(--rs-sheen-top), transparent 130px),
+    var(--rs-pane) !important;
+  border: 1px solid var(--rs-border) !important;
+  border-radius: calc(var(--rs-radius, 16px) + 6px) !important;
+  box-shadow: var(--rs-shadow), inset 0 1px 0 rgba(255, 255, 255, .06) !important;
+  -webkit-backdrop-filter: blur(var(--rs-blur)) saturate(var(--rs-sat)) !important;
+  backdrop-filter: blur(var(--rs-blur)) saturate(var(--rs-sat)) !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen .settings-content > .settings-panel {
+  flex: 1 1 auto !important;
+  height: 100%;
+  min-height: 0 !important;
+  overflow-y: auto !important;
+  padding: 0 28px 60px !important;
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  color: var(--rs-text) !important;
+  scrollbar-width: thin;
+  scrollbar-color: var(--rs-border-strong) transparent;
+  animation: none !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen .settings-content > .settings-panel::-webkit-scrollbar,
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen .settings-content > .rs-panel::-webkit-scrollbar {
+  width: 8px;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen .settings-content > .settings-panel::-webkit-scrollbar-thumb,
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen .settings-content > .rs-panel::-webkit-scrollbar-thumb {
+  background: var(--rs-border-strong);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen .settings-panel .settings-tab-header {
+  padding: 30px 0 6px !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen .settings-panel .settings-tab-header-row {
+  align-items: flex-start !important;
+  gap: 16px !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen .settings-panel .settings-tab-title {
+  color: var(--rs-text) !important;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif !important;
+  font-size: 28px !important;
+  font-weight: 680 !important;
+  line-height: 34px !important;
+  letter-spacing: -.03em !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen .settings-panel .settings-tab-header-row span {
+  color: var(--rs-text-2) !important;
+  font-size: 13px !important;
+  line-height: 1.5 !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen .settings-panel .settings-tab-header-actions a {
+  color: var(--rs-accent-text) !important;
+  font-size: 12px !important;
+  font-weight: 560 !important;
+  text-decoration: none !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen .settings-panel .settings-tab-header-actions a:hover {
+  text-decoration: underline !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen .settings-panel .settings-tab-body {
+  padding-bottom: 48px !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen .settings-panel .settings-section {
+  gap: 10px !important;
+  animation: none !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen .settings-panel .settings-section-title {
+  gap: 0 !important;
+  margin: 8px 0 0 !important;
+  color: var(--rs-text-3) !important;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
+  font-size: 11px !important;
+  font-weight: 650 !important;
+  letter-spacing: .07em !important;
+  text-transform: uppercase !important;
+  line-height: 1.4 !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen .settings-panel .settings-section-title::before {
+  display: none !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen .settings-panel [data-component="settings-list"] {
+  padding-inline: 16px !important;
+  background: var(--rs-card-bg) !important;
+  border: 1px solid var(--rs-border-soft) !important;
+  border-radius: calc(var(--rs-radius, 16px) + 2px) !important;
+  box-shadow: var(--rs-card-shadow) !important;
+  animation: none !important;
+  overflow: hidden;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen .settings-panel [data-component="settings-row"] {
+  margin-inline: -16px !important;
+  padding: 14px 16px !important;
+  border-radius: 0 !important;
+  border-bottom: 1px solid var(--rs-hairline) !important;
+  transition: background-color .15s ease !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen .settings-panel [data-component="settings-row"]:hover {
+  background: var(--rs-fill) !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen .settings-panel [data-component="settings-row"]:last-child {
+  border-bottom: 0 !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen .settings-panel [data-component="settings-row"] :is([data-slot="settings-row-title"], [settings-row-title]) {
+  color: var(--rs-text) !important;
+  font-size: 13px !important;
+  font-weight: 590 !important;
+  letter-spacing: -.005em !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen .settings-panel [data-component="settings-row"]:hover :is([data-slot="settings-row-title"], [settings-row-title]) {
+  color: var(--rs-text) !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen .settings-panel [data-component="settings-row"] :is([data-slot="settings-row-description"], [settings-row-description]) {
+  color: var(--rs-text-2) !important;
+  font-size: 11.5px !important;
+  line-height: 1.45 !important;
+}
+
+/* switches nativos no estilo macOS */
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] [data-component="switch"] {
+  gap: 8px !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] [data-component="switch"] [data-slot="switch-control"] {
+  box-sizing: border-box !important;
+  width: 40px !important;
+  height: 24px !important;
+  min-width: 40px !important;
+  padding: 2px !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+  background: var(--rs-track) !important;
+  box-shadow: inset 0 0 0 1px var(--rs-border-soft) !important;
+  justify-content: flex-start !important;
+  align-items: center !important;
+  transition: background-color .2s ease, box-shadow .2s ease !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] [data-component="switch"] [data-slot="switch-thumb"] {
+  width: 20px !important;
+  height: 20px !important;
+  border: 0 !important;
+  border-radius: 50% !important;
+  background: #ffffff !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .32), 0 0 0 .5px rgba(0, 0, 0, .08) !important;
+  transform: translateX(0) !important;
+  transition: transform .2s cubic-bezier(.32, .72, 0, 1) !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] [data-component="switch"][data-checked] [data-slot="switch-control"],
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] [data-component="switch"]:has(input:checked) [data-slot="switch-control"] {
+  background: var(--rs-accent) !important;
+  box-shadow: 0 2px 8px rgb(var(--rs-accent-rgb) / .30) !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] [data-component="switch"][data-checked] [data-slot="switch-thumb"],
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] [data-component="switch"]:has(input:checked) [data-slot="switch-thumb"] {
+  background: #ffffff !important;
+  transform: translateX(16px) !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] [data-component="switch-input"]:focus-visible ~ [data-slot="switch-control"],
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] [data-component="switch"]:has(input:focus-visible) [data-slot="switch-control"] {
+  outline: 2px solid rgb(var(--rs-accent-rgb) / .75) !important;
+  outline-offset: 2px !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen .settings-panel [data-component="switch"]:hover {
+  scale: 1 !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen .settings-panel [data-component="switch"]:active {
+  scale: 1 !important;
+}
+
+/* selects e cartões de layout nativos */
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen [data-component="select-v2"] {
+  border-radius: 8px !important;
+  color: var(--rs-text) !important;
+  font-size: 12.5px !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen [data-component="interface-mode"] label {
+  border-radius: 12px !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen [data-component="interface-mode"] label:has(input:checked),
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen [data-component="interface-mode"] label[data-checked],
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen [data-component="interface-mode"] label[data-state="checked"],
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen [data-component="interface-mode"] label[aria-checked="true"] {
+  border-color: rgb(var(--rs-accent-rgb) / .70) !important;
+  box-shadow: 0 0 0 2px rgb(var(--rs-accent-rgb) / .22) !important;
+}
+
+/* painel Personalização dentro do vidro */
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen[data-rs-open="1"] .settings-content > .settings-panel,
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen[data-rs-open="1"] .settings-content > .gb-ap-panel {
+  display: none !important;
+}
+.rs-panel { display: none; }
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen[data-rs-open="1"] .settings-content > .rs-panel {
+  display: block !important;
+  flex: 1 1 auto;
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto !important;
+  padding: 0 28px 60px !important;
+  scrollbar-width: thin;
+  scrollbar-color: var(--rs-border-strong) transparent;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen[data-rs-open="1"] .rs-nav-group {
+  border-bottom: 0 !important;
+}
+
+/* ============================================ Personalização (rso-*) ======= */
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .rs-panel code,
+.rs-panel code {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--rs-code-bg, rgba(255, 255, 255, .09));
+  color: var(--rs-text, #f5f5f7);
+  font-family: "SF Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: .92em;
+}
+.rso {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 100%;
+  padding-bottom: 8px;
+  box-sizing: border-box;
+}
+.rso * { box-sizing: border-box; }
+.rso-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 30px 0 6px;
+}
+.rso-head-copy { min-width: 0; }
+.rso-kicker {
+  margin: 0 0 7px;
+  color: var(--rs-accent-text, #6ab3ff);
+  font: 650 10.5px/1 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  letter-spacing: .13em;
+  text-transform: uppercase;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .rso .rso-h1,
+.rso .rso-h1 {
+  margin: 0 !important;
+  color: var(--rs-text, #f5f5f7) !important;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif !important;
+  font-size: 28px !important;
+  font-weight: 680 !important;
+  line-height: 34px !important;
+  letter-spacing: -.03em !important;
+}
+.rso-sub {
+  margin: 7px 0 0;
+  max-width: 580px;
+  color: var(--rs-text-2, rgba(235, 235, 245, .62));
+  font: 430 13px/1.5 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+.rso-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.rso-btn {
+  appearance: none;
+  -webkit-appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 9px;
+  border: 1px solid var(--rs-border-soft, rgba(255, 255, 255, .10));
+  background: var(--rs-fill, rgba(255, 255, 255, .065));
+  color: var(--rs-text, #f5f5f7);
+  font: 580 12.5px/1 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  letter-spacing: -.005em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color .15s ease, border-color .15s ease, color .15s ease, transform .12s ease;
+}
+.rso-btn:hover {
+  background: var(--rs-fill-hover, rgba(255, 255, 255, .115));
+  border-color: var(--rs-border-strong, rgba(255, 255, 255, .20));
+}
+.rso-btn:active { transform: scale(.98); }
+.rso-btn:focus-visible,
+.rso-preset:focus-visible,
+.rso-seg button:focus-visible,
+.rso-swatch:focus-visible,
+.rso-wall:focus-visible,
+.rso-hex:focus-visible {
+  outline: 2px solid rgb(var(--rs-accent-rgb, 10 132 255) / .78);
+  outline-offset: 2px;
+}
+.rso-btn-ghost {
+  background: transparent;
+  color: var(--rs-text-2, rgba(235, 235, 245, .62));
+}
+.rso-btn-ghost:hover {
+  background: var(--rs-fill, rgba(255, 255, 255, .065));
+  color: var(--rs-text, #f5f5f7);
+}
+
+.rso-card {
+  position: relative;
+  padding: 17px 20px 16px;
+  border-radius: calc(var(--rs-radius, 16px) + 6px);
+  border: 1px solid var(--rs-border-soft, rgba(255, 255, 255, .10));
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, .045), transparent 90px),
+    var(--rs-card-bg, rgba(38, 38, 44, .65));
+  box-shadow: var(--rs-card-shadow, inset 0 1px 0 rgba(255, 255, 255, .06), 0 10px 28px rgba(0, 0, 0, .16));
+}
+html[data-rs-skin="apple"][data-rs-appearance="light"] .rso-card {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, .50), transparent 90px),
+    var(--rs-card-bg);
+}
+.rso-card-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 11px;
+  min-width: 0;
+}
+.rso-tile {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border-radius: 8px;
+  background: rgb(var(--rs-accent-rgb, 10 132 255) / .16);
+  color: var(--rs-accent-text, #6ab3ff);
+}
+.rso-tile svg { display: block; width: 16px; height: 16px; }
+.rso-card-title {
+  margin: 0;
+  min-width: 0;
+  color: var(--rs-text, #f5f5f7);
+  font: 650 14.5px/1.2 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  letter-spacing: -.012em;
+}
+.rso-badge {
+  margin-left: auto;
+  flex: none;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: var(--rs-fill, rgba(255, 255, 255, .065));
+  color: var(--rs-text-2, rgba(235, 235, 245, .62));
+  font: 600 10.5px/1.15 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  letter-spacing: .005em;
+  white-space: nowrap;
+}
+.rso-badge-live[data-state="on"] {
+  background: rgb(var(--rs-accent-rgb, 10 132 255) / .18);
+  color: var(--rs-accent-text, #6ab3ff);
+}
+.rso-card-sub {
+  margin: -2px 0 12px;
+  max-width: 620px;
+  color: var(--rs-text-2, rgba(235, 235, 245, .62));
+  font: 430 12px/1.5 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+/* linhas agrupadas */
+.rso-rows {
+  padding: 0 14px;
+  border-radius: calc(var(--rs-radius, 16px) + 1px);
+  border: 1px solid var(--rs-hairline, rgba(255, 255, 255, .075));
+  background: var(--rs-list-bg, rgba(255, 255, 255, .045));
+  overflow: hidden;
+}
+.rso-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 52px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--rs-hairline, rgba(255, 255, 255, .075));
+}
+.rso-row:last-child { border-bottom: 0; }
+.rso-row-end { justify-content: flex-end; }
+.rso-copy { min-width: 0; flex: 1 1 auto; }
+.rso-title {
+  color: var(--rs-text, #f5f5f7);
+  font: 590 13px/1.3 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  letter-spacing: -.006em;
+}
+.rso-desc {
+  margin-top: 3px;
+  color: var(--rs-text-2, rgba(235, 235, 245, .62));
+  font: 430 11.5px/1.45 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+.rso-row-range .rso-copy .rso-desc { max-width: 320px; }
+
+/* switch */
+.rso-switch {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  width: 40px;
+  height: 24px;
+  cursor: pointer;
+}
+.rso-switch input {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.rso-track {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: var(--rs-track, rgba(255, 255, 255, .16));
+  box-shadow: inset 0 0 0 1px var(--rs-border-soft, rgba(255, 255, 255, .10));
+  transition: background-color .2s ease, box-shadow .2s ease;
+}
+.rso-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .30), 0 0 0 .5px rgba(0, 0, 0, .10);
+  transition: transform .2s cubic-bezier(.32, .72, 0, 1);
+}
+.rso-switch input:checked + .rso-track {
+  background: var(--rs-accent, #0a84ff);
+  box-shadow: 0 2px 8px rgb(var(--rs-accent-rgb, 10 132 255) / .30);
+}
+.rso-switch input:checked + .rso-track .rso-thumb { transform: translateX(16px); }
+.rso-switch input:focus-visible + .rso-track {
+  outline: 2px solid rgb(var(--rs-accent-rgb, 10 132 255) / .75);
+  outline-offset: 2px;
+}
+.rso-switch input:disabled { cursor: wait; }
+.rso-switch input:disabled + .rso-track { opacity: .5; }
+
+/* sliders */
+.rso-range-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 0 0 auto;
+}
+.rso-out {
+  min-width: 40px;
+  text-align: right;
+  color: var(--rs-text, #f5f5f7);
+  font: 590 12px/1 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.rso-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 148px;
+  height: 18px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  outline: none;
+}
+.rso-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--rs-accent, #0a84ff) 0 var(--rs-fill, 50%), var(--rs-track, rgba(255, 255, 255, .16)) var(--rs-fill, 50%) 100%);
+}
+.rso-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -6px;
+  border: 0;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .35), 0 0 0 .5px rgba(0, 0, 0, .12);
+  transition: transform .12s ease;
+}
+.rso-range:hover::-webkit-slider-thumb { transform: scale(1.08); }
+.rso-range:focus-visible::-webkit-slider-runnable-track {
+  box-shadow: 0 0 0 2px rgb(var(--rs-accent-rgb, 10 132 255) / .38);
+}
+
+/* cores */
+.rso-colors {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+.rso-colors-accent {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  max-width: 330px;
+}
+.rso-swatches {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.rso-swatch {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  flex: none;
+  border: 0;
+  border-radius: 50%;
+  background: var(--sw, #0a84ff);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .20), 0 1px 3px rgba(0, 0, 0, .26);
+  cursor: pointer;
+  transition: transform .12s ease, outline-color .12s ease;
+}
+.rso-swatch:hover { transform: scale(1.12); }
+.rso-swatch[data-active="true"] {
+  outline: 2px solid var(--sw, #0a84ff);
+  outline-offset: 2px;
+}
+.rso-color {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 30px;
+  height: 28px;
+  padding: 0;
+  flex: none;
+  border: 1px solid var(--rs-border-soft, rgba(255, 255, 255, .10));
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+  overflow: hidden;
+}
+.rso-color::-webkit-color-swatch-wrapper { padding: 0; }
+.rso-color::-webkit-color-swatch { border: 0; border-radius: 7px; }
+.rso-hex {
+  width: 82px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid var(--rs-border-soft, rgba(255, 255, 255, .10));
+  background: var(--rs-list-bg, rgba(255, 255, 255, .045));
+  color: var(--rs-text, #f5f5f7);
+  font: 550 11.5px/1 "SF Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  text-transform: lowercase;
+  outline: none;
+}
+.rso-hex:focus {
+  border-color: rgb(var(--rs-accent-rgb, 10 132 255) / .65);
+  box-shadow: 0 0 0 3px rgb(var(--rs-accent-rgb, 10 132 255) / .16);
+}
+
+/* controle segmentado */
+.rso-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+  padding: 2px;
+  border-radius: 9px;
+  background: var(--rs-fill, rgba(255, 255, 255, .065));
+  border: 1px solid var(--rs-hairline, rgba(255, 255, 255, .075));
+}
+.rso-seg button {
+  appearance: none;
+  -webkit-appearance: none;
+  height: 26px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--rs-text-2, rgba(235, 235, 245, .62));
+  font: 560 11.5px/1 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color .15s ease, color .15s ease, box-shadow .15s ease;
+}
+.rso-seg button:hover { color: var(--rs-text, #f5f5f7); }
+.rso-seg button[data-active="true"] {
+  background: var(--rs-seg-active, rgba(255, 255, 255, .17));
+  color: var(--rs-text, #f5f5f7);
+  font-weight: 620;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .22), inset 0 0 0 .5px rgba(255, 255, 255, .08);
+}
+
+/* presets de vidro */
+.rso-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 12px;
+}
+.rso-preset {
+  appearance: none;
+  -webkit-appearance: none;
+  height: 30px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: 1px solid var(--rs-border-soft, rgba(255, 255, 255, .10));
+  background: var(--rs-fill, rgba(255, 255, 255, .065));
+  color: var(--rs-text, #f5f5f7);
+  font: 560 12px/1 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  cursor: pointer;
+  transition: background-color .15s ease, border-color .15s ease, color .15s ease, box-shadow .15s ease;
+}
+.rso-preset:hover {
+  background: var(--rs-fill-hover, rgba(255, 255, 255, .115));
+  border-color: var(--rs-border-strong, rgba(255, 255, 255, .20));
+}
+.rso-preset[data-active="true"] {
+  background: var(--rs-accent, #0a84ff);
+  border-color: transparent;
+  color: #ffffff;
+  font-weight: 620;
+  box-shadow: 0 2px 10px rgb(var(--rs-accent-rgb, 10 132 255) / .32);
+}
+
+/* galeria de papéis de parede */
+.rso-walls {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 10px;
+  margin: 0 0 12px;
+}
+.rso-wall {
+  appearance: none;
+  -webkit-appearance: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--rs-text-2, rgba(235, 235, 245, .62));
+  font: 540 11.5px/1.2 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  text-align: left;
+  cursor: pointer;
+}
+.rso-wall-thumb {
+  display: block;
+  width: 100%;
+  height: 58px;
+  border-radius: 11px;
+  border: 1px solid var(--rs-border-soft, rgba(255, 255, 255, .10));
+  background-size: cover;
+  background-position: center;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, .18);
+  transition: transform .18s ease, box-shadow .18s ease, outline-color .18s ease;
+}
+.rso-wall:hover .rso-wall-thumb {
+  transform: translateY(-1px) scale(1.02);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, .26);
+}
+.rso-wall[data-active="true"] .rso-wall-thumb {
+  outline: 2px solid var(--rs-accent, #0a84ff);
+  outline-offset: 2px;
+  border-color: transparent;
+  box-shadow: 0 8px 20px rgb(var(--rs-accent-rgb, 10 132 255) / .25);
+}
+.rso-wall[data-active="true"] .rso-wall-name {
+  color: var(--rs-text, #f5f5f7);
+  font-weight: 620;
+}
+.rso-wall-name {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rso-wall-thumb-custom {
+  display: grid;
+  place-items: center;
+  background: var(--rs-fill, rgba(255, 255, 255, .065));
+  border: 1px dashed var(--rs-border-strong, rgba(255, 255, 255, .20));
+  color: var(--rs-text-2, rgba(235, 235, 245, .62));
+}
+.rso-wall-thumb-custom svg { display: block; width: 20px; height: 20px; }
+.rso-wall:hover .rso-wall-thumb-custom {
+  color: var(--rs-text, #f5f5f7);
+}
+
+/* modo sem censura dentro do cartão Sistema */
+.rso-card-censura {
+  border-color: rgb(var(--rs-accent-rgb, 10 132 255) / .20);
+}
+.rso-censura {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 14px;
+  border-radius: calc(var(--rs-radius, 16px) + 1px);
+  border: 1px solid var(--rs-hairline, rgba(255, 255, 255, .075));
+  background: var(--rs-list-bg, rgba(255, 255, 255, .045));
+}
+.rso-censura .rso-switch { margin-top: 2px; }
+.rso-censura-status {
+  margin: 8px 0 0;
+  color: var(--rs-text-3, rgba(235, 235, 245, .36));
+  font: 500 11.5px/1.45 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+.rso-censura-status[data-state="on"] { color: var(--rs-accent-text, #6ab3ff); }
+.rso-shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.rso-note {
+  margin: 2px 4px 0;
+  color: var(--rs-text-3, rgba(235, 235, 245, .36));
+  font: 430 11px/1.55 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+.rso-note b { font-weight: 600; color: var(--rs-text-2, rgba(235, 235, 245, .62)); }
+
+/* toast */
+.rs-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 28px;
+  z-index: 2147483600;
+  max-width: min(560px, 86vw);
+  padding: 10px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--rs-border-soft, rgba(255, 255, 255, .10));
+  background: rgb(32 32 38 / .92);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  backdrop-filter: blur(18px) saturate(160%);
+  color: #f5f5f7;
+  font: 540 12px/1.45 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, .45);
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 12px);
+  transition: opacity .2s ease, transform .2s ease;
+}
+.rs-toast[data-show="true"] { opacity: 1; transform: translate(-50%, 0); }
+
+/* responsivo: telas estreitas */
+@media (max-width: 1120px) {
+  .rso-row-range,
+  .rso-row:has(.rso-colors-accent) {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+  .rso-range-wrap { flex: 1 1 100%; }
+  .rso-range { flex: 1 1 auto; width: auto; }
+  .rso-colors-accent { max-width: none; justify-content: flex-start; }
+}
+@media (max-width: 1020px) {
+  html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen .settings-sidebar {
+    width: 204px !important;
+  }
+  html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen .settings-content > .settings-panel,
+  html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen[data-rs-open="1"] .settings-content > .rs-panel {
+    padding-left: 22px !important;
+    padding-right: 22px !important;
+  }
+  .rso-card { padding: 16px 16px 14px; }
+}
+@media (max-width: 860px) {
+  html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen > .settings {
+    padding: 0 !important;
+    gap: 8px !important;
+  }
+  html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen .settings-sidebar {
+    width: 184px !important;
+  }
+  .rso-head { padding-top: 24px; }
+  .rso-head-actions { width: 100%; }
+  .rso-row { flex-wrap: wrap; }
+  .rso-seg { width: 100%; }
+  .rso-seg button { flex: 1 1 0; }
+}
+@media (max-width: 720px) {
+  html[data-rs-skin="apple"][data-resenha-skin="infinity"] .settings-screen .settings-sidebar {
+    display: none !important;
+  }
+  .rso-walls { grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); }
+}
+
+/* ====================================================== luz ambiente (nova) */
+#rs-ambient {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 1;
+  transition: opacity .35s ease;
+  background:
+    radial-gradient(60% 52% at 16% 102%, rgb(var(--rs-accent-rgb, 10 132 255) / var(--rs-ambient-1, .20)), transparent 72%),
+    radial-gradient(48% 44% at 92% -4%, rgb(var(--rs-accent2-rgb, 10 132 255) / var(--rs-ambient-2, .14)), transparent 72%);
+}
+html[data-rs-skin="apple"][data-rs-ambient="off"] #rs-ambient {
+  opacity: 0 !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] {
+  background: var(--rs-page-bg, #05060a) !important;
+}
+
+/* ================================================================ modais == */
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-modal {
+  padding: 22px 24px !important;
+  color: var(--rs-text) !important;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, .055), transparent 130px),
+    var(--rs-modal-bg) !important;
+  border: 1px solid var(--rs-border) !important;
+  border-radius: calc(var(--rs-radius, 16px) + 6px) !important;
+  box-shadow: 0 34px 96px rgba(0, 0, 0, .50), inset 0 1px 0 rgba(255, 255, 255, .08) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(170%) !important;
+  backdrop-filter: blur(28px) saturate(170%) !important;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
+  scrollbar-width: thin;
+  scrollbar-color: var(--rs-border-strong) transparent;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-modal::backdrop {
+  background: var(--rs-backdrop) !important;
+  -webkit-backdrop-filter: blur(8px) !important;
+  backdrop-filter: blur(8px) !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-modal h2 {
+  color: var(--rs-text) !important;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif !important;
+  font-size: 20px !important;
+  font-weight: 660 !important;
+  line-height: 1.25 !important;
+  letter-spacing: -.022em !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-modal p {
+  color: var(--rs-text-2) !important;
+  font-size: 12.5px !important;
+  line-height: 1.55 !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-modal label {
+  color: var(--rs-text) !important;
+  font-size: 12.5px !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-modal :is(textarea, input[type="text"], input[type="url"], input[type="password"], input[type="search"], input:not([type])) {
+  color: var(--rs-text) !important;
+  background: var(--rs-list-bg) !important;
+  border: 1px solid var(--rs-border-soft) !important;
+  border-radius: 10px !important;
+  box-shadow: none !important;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-modal textarea {
+  font-family: "SF Mono", ui-monospace, "Cascadia Mono", Consolas, monospace !important;
+  font-size: 12.5px !important;
+  line-height: 1.55 !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-modal :is(textarea, input):focus {
+  outline: none !important;
+  border-color: rgb(var(--rs-accent-rgb) / .62) !important;
+  box-shadow: 0 0 0 3px rgb(var(--rs-accent-rgb) / .16) !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-modal button {
+  height: 32px;
+  padding: 0 13px !important;
+  border-radius: 9px !important;
+  border: 1px solid var(--rs-border-soft) !important;
+  background: var(--rs-fill) !important;
+  color: var(--rs-text) !important;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
+  font-size: 12px !important;
+  font-weight: 560 !important;
+  line-height: 1 !important;
+  box-shadow: none !important;
+  transition: background-color .15s ease, border-color .15s ease, color .15s ease, transform .12s ease !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-modal button:hover {
+  background: var(--rs-fill-hover) !important;
+  border-color: var(--rs-border-strong) !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-modal button:active {
+  transform: scale(.98) !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-modal button.resenha-primary,
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-modal .resenha-primary {
+  background: var(--rs-accent) !important;
+  border-color: transparent !important;
+  color: #ffffff !important;
+  font-weight: 620 !important;
+  box-shadow: 0 2px 10px rgb(var(--rs-accent-rgb) / .32) !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-modal button.resenha-primary:hover,
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-modal .resenha-primary:hover {
+  background: color-mix(in srgb, var(--rs-accent) 86%, #ffffff) !important;
+  border-color: transparent !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-modal .resenha-jb-item {
+  height: auto !important;
+  min-height: 38px;
+  border-radius: 9px !important;
+  border-color: transparent !important;
+  background: transparent !important;
+  font-weight: 500 !important;
+  box-shadow: none !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-modal .resenha-jb-item:hover {
+  background: var(--rs-fill) !important;
+  border-color: transparent !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-modal .resenha-jb-item[data-selected="true"] {
+  background: rgb(var(--rs-accent-rgb) / .16) !important;
+  border-color: rgb(var(--rs-accent-rgb) / .24) !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-modal .resenha-jb-list {
+  background: var(--rs-list-bg) !important;
+  border: 1px solid var(--rs-hairline) !important;
+  border-radius: 12px !important;
+  padding: 4px !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-modal :is(.resenha-jb-status, .resenha-jb-folder) {
+  border-radius: 10px !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-modal :is(.resenha-jb-status, .resenha-jb-folder, .resenha-hint) {
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-modal code {
+  color: var(--rs-accent-text) !important;
+  background: var(--rs-code-bg) !important;
+  border-radius: 5px !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-modal input[type="checkbox"] {
+  accent-color: var(--rs-accent) !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-modal input[type="range"] {
+  accent-color: var(--rs-accent) !important;
+}
+
+/* painel de rede (Troca de IP) */
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] :is(.resenha-net-panel, .resenha-net-pill) {
+  color: var(--rs-text) !important;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, .055), transparent 110px),
+    var(--rs-pane-strong) !important;
+  border: 1px solid var(--rs-border) !important;
+  border-radius: calc(var(--rs-radius, 16px) + 2px) !important;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, .42), inset 0 1px 0 rgba(255, 255, 255, .07) !important;
+  -webkit-backdrop-filter: blur(var(--rs-blur)) saturate(var(--rs-sat)) !important;
+  backdrop-filter: blur(var(--rs-blur)) saturate(var(--rs-sat)) !important;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
+}
+
+/* ===================================================== boas-vindas (1ª vez) */
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #gb-welcome {
+  background: rgba(4, 6, 12, .55) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(140%) !important;
+  backdrop-filter: blur(14px) saturate(140%) !important;
+  color: var(--rs-text) !important;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
+}
+html[data-rs-skin="apple"][data-rs-appearance="light"] #gb-welcome {
+  background: rgba(232, 235, 244, .55) !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .gb-welcome-card {
+  width: min(560px, 94vw) !important;
+  max-height: min(88vh, 720px) !important;
+  padding: 22px 26px 22px !important;
+  color: var(--rs-text) !important;
+  background:
+    radial-gradient(540px 220px at 50% -8%, rgb(var(--rs-accent-rgb) / .22), transparent 70%),
+    linear-gradient(180deg, rgba(255, 255, 255, .055), transparent 140px),
+    var(--rs-modal-bg) !important;
+  border: 1px solid var(--rs-border) !important;
+  border-radius: calc(var(--rs-radius, 16px) + 8px) !important;
+  box-shadow: 0 40px 110px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(255, 255, 255, .10) !important;
+  -webkit-backdrop-filter: blur(30px) saturate(170%) !important;
+  backdrop-filter: blur(30px) saturate(170%) !important;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .gb-welcome-brand {
+  color: var(--rs-text) !important;
+  font-size: 11.5px !important;
+  font-weight: 640 !important;
+  letter-spacing: .10em !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .gb-welcome-brand img {
+  border-radius: 7px !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .gb-welcome-skip {
+  color: var(--rs-text-2) !important;
+  font-size: 12px !important;
+  font-weight: 520 !important;
+  border-radius: 8px !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .gb-welcome-skip:hover {
+  color: var(--rs-text) !important;
+  background: var(--rs-fill) !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .gb-welcome-dots i {
+  background: var(--rs-track) !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .gb-welcome-dots i[data-on="true"] {
+  background: var(--rs-accent) !important;
+  box-shadow: 0 0 10px rgb(var(--rs-accent-rgb) / .55) !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .gb-welcome-hero-ring {
+  background: radial-gradient(circle, rgb(var(--rs-accent-rgb) / .30), transparent 68%) !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .gb-welcome-kicker {
+  color: var(--rs-accent-text) !important;
+  font-size: 10.5px !important;
+  font-weight: 650 !important;
+  letter-spacing: .13em !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .gb-welcome-title {
+  color: var(--rs-text) !important;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif !important;
+  font-size: clamp(23px, 3.2vw, 28px) !important;
+  font-weight: 680 !important;
+  letter-spacing: -.03em !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .gb-welcome-lead {
+  color: var(--rs-text-2) !important;
+  font-size: 13px !important;
+  line-height: 1.6 !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .gb-welcome-list span {
+  color: var(--rs-text) !important;
+  background: var(--rs-list-bg) !important;
+  border: 1px solid var(--rs-hairline) !important;
+  border-radius: 11px !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .gb-welcome-list i {
+  background: rgb(var(--rs-accent-rgb) / .18) !important;
+  color: var(--rs-accent-text) !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] :is(.gb-welcome-primary) {
+  height: 36px !important;
+  padding: 0 16px !important;
+  border: 0 !important;
+  border-radius: 10px !important;
+  background: var(--rs-accent) !important;
+  color: #ffffff !important;
+  font: 620 13px/1 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
+  box-shadow: 0 4px 16px rgb(var(--rs-accent-rgb) / .34) !important;
+  cursor: pointer;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .gb-welcome-primary:hover {
+  background: color-mix(in srgb, var(--rs-accent) 86%, #ffffff) !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] :is(.gb-welcome-back, .gb-welcome-ghost) {
+  height: 36px !important;
+  padding: 0 13px !important;
+  border: 1px solid var(--rs-border-soft) !important;
+  border-radius: 10px !important;
+  background: transparent !important;
+  color: var(--rs-text-2) !important;
+  font: 550 12.5px/1 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
+  cursor: pointer;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] :is(.gb-welcome-back, .gb-welcome-ghost):hover {
+  background: var(--rs-fill) !important;
+  color: var(--rs-text) !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .gb-welcome-input {
+  color: var(--rs-text) !important;
+  background: var(--rs-list-bg) !important;
+  border: 1px solid var(--rs-border-soft) !important;
+  border-radius: 10px !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .gb-welcome-input:focus {
+  outline: none !important;
+  border-color: rgb(var(--rs-accent-rgb) / .62) !important;
+  box-shadow: 0 0 0 3px rgb(var(--rs-accent-rgb) / .16) !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .gb-welcome-label {
+  color: var(--rs-text-2) !important;
+}
+
+/* toast no tema claro */
+html[data-rs-skin="apple"][data-rs-appearance="light"] .rs-toast {
+  background: rgb(250 250 252 / .95);
+  color: #1d1d1f;
+  border-color: rgba(60, 60, 67, .16);
+  box-shadow: 0 18px 48px rgba(40, 50, 80, .20);
+}
+
+/* ================================================ interruptores de estado */
+/* efeito vidro desligado: superfícies sólidas, sem desfoque */
+html[data-rs-skin="apple"][data-resenha-skin="infinity"][data-rs-glass="off"] {
+  --rs-blur: 0px;
+  --rs-sat: 100%;
+  --rs-pane: rgb(26 26 31 / .972);
+  --rs-pane-strong: rgb(30 30 36 / .98);
+  --rs-sidebar-bg: rgb(22 22 27 / .978);
+  --rs-composer-bg: rgb(28 28 34 / .984);
+  --rs-card-bg: rgb(32 32 38 / .975);
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"][data-rs-appearance="light"][data-rs-glass="off"] {
+  --rs-pane: rgb(248 248 251 / .975);
+  --rs-pane-strong: rgb(252 252 254 / .985);
+  --rs-sidebar-bg: rgb(244 244 248 / .98);
+  --rs-composer-bg: rgb(255 255 255 / .985);
+  --rs-card-bg: rgb(255 255 255 / .975);
+}
+html[data-rs-skin="apple"][data-rs-glass="off"] :is(
+  #vertical-tabs-sidebar [data-slot="vertical-tabs-mount"],
+  #vertical-tabs-sidebar[data-state="closed"] > .gb-v6-sb-rail,
+  form[data-component="composer"],
+  .settings-screen .settings-sidebar .settings-nav,
+  .settings-screen .settings-content,
+  .resenha-modal,
+  .resenha-net-panel,
+  #gb-welcome .gb-welcome-card
+) {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+/* animações desligadas: tudo instantâneo */
+html[data-rs-skin="apple"][data-rs-motion="off"] *,
+html[data-rs-skin="apple"][data-rs-motion="off"] *::before,
+html[data-rs-skin="apple"][data-rs-motion="off"] *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+html[data-rs-skin="apple"][data-rs-motion="off"] #rs-wallpaper .rs-wall-art {
+  animation: none !important;
+  transform: scale(1.06) !important;
+}
+
+/* densidade compacta */
+html[data-rs-skin="apple"][data-resenha-skin="infinity"][data-rs-density="compact"] .gb-v6-sb-row {
+  height: 30px !important;
+  min-height: 30px !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"][data-rs-density="compact"] .gb-v6-sb-greeting {
+  padding: 10px 3px 9px !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"][data-rs-density="compact"] .gb-v6-sb-nav {
+  padding-top: 5px !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"][data-rs-density="compact"] .resenha-tools {
+  padding: 6px 8px 5px !important;
+  gap: 4px !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"][data-rs-density="compact"] .resenha-tools button,
+html[data-rs-skin="apple"][data-resenha-skin="infinity"][data-rs-density="compact"] .resenha-tools .resenha-proxy,
+html[data-rs-skin="apple"][data-resenha-skin="infinity"][data-rs-density="compact"] .resenha-tools .resenha-net-pill {
+  height: 24px !important;
+  min-height: 24px !important;
+  font-size: 10.5px !important;
+  padding: 0 9px !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"][data-rs-density="compact"] .settings-screen .settings-nav-groups [data-slot="tabs-v2-trigger"],
+html[data-rs-skin="apple"][data-resenha-skin="infinity"][data-rs-density="compact"] .settings-screen .rs-nav-group [data-rs-trigger="1"] {
+  min-height: 29px !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"][data-rs-density="compact"] .rso {
+  gap: 10px;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"][data-rs-density="compact"] .rso-card {
+  padding: 14px 16px 12px;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"][data-rs-density="compact"] .rso-row {
+  min-height: 44px;
+  padding: 8px 0;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"][data-rs-density="compact"] .rso-head {
+  padding-top: 24px;
+}
+
+/* ============================================== ajustes do tema claro ==== */
+html[data-rs-skin="apple"][data-rs-appearance="light"] .gb-v6-sb-group-label,
+html[data-rs-skin="apple"][data-rs-appearance="light"] .settings-screen .settings-section-title {
+  color: var(--rs-text-3) !important;
+}
+html[data-rs-skin="apple"][data-rs-appearance="light"] .settings-screen .settings-panel [data-component="settings-list"] {
+  background: var(--rs-card-bg) !important;
+}
+html[data-rs-skin="apple"][data-rs-appearance="light"] .settings-screen .settings-panel [data-component="settings-row"] {
+  border-bottom-color: var(--rs-hairline) !important;
+}
+html[data-rs-skin="apple"][data-rs-appearance="light"] .settings-screen .settings-panel [data-component="settings-row"]:hover {
+  background: var(--rs-fill) !important;
+}
+html[data-rs-skin="apple"][data-rs-appearance="light"] .gb-v6-sb-row:hover {
+  background: var(--rs-fill) !important;
+}
+html[data-rs-skin="apple"][data-rs-appearance="light"] .gb-v6-sb-avatar-dot {
+  border-color: #ffffff !important;
+}
+html[data-rs-skin="apple"][data-rs-appearance="light"] .gb-hero-logo-img {
+  filter: drop-shadow(0 16px 30px rgba(40, 50, 90, .22)) drop-shadow(0 0 24px rgb(var(--rs-accent-rgb) / .14)) !important;
+}
+html[data-rs-skin="apple"][data-rs-appearance="light"] .resenha-modal button.resenha-primary,
+html[data-rs-skin="apple"][data-rs-appearance="light"] .resenha-modal .resenha-primary {
+  color: #ffffff !important;
+}
+html[data-rs-skin="apple"][data-rs-appearance="light"] .resenha-modal .resenha-jb-item[data-selected="true"] {
+  background: rgb(var(--rs-accent-rgb) / .13) !important;
+}
+html[data-rs-skin="apple"][data-rs-appearance="light"] #rs-wallpaper[data-wall="custom"] .rs-wall-art {
+  background-color: #e8eaf0;
+}
+html[data-rs-skin="apple"][data-rs-appearance="light"] .gb-composer-halo-canvas,
+html[data-rs-skin="apple"][data-rs-appearance="light"] .gb-hero-logo-aura {
+  display: none !important;
+}
+
+/* texto nativo que ainda vem branco fixo do tema legado */
+html[data-rs-skin="apple"][data-rs-appearance="light"] :is(
+  .settings-screen .settings-nav > .settings-back,
+  .settings-screen .settings-nav-groups [data-slot="tabs-v2-trigger"],
+  .settings-screen .rs-nav-group [data-rs-trigger="1"]
+) {
+  color: var(--rs-text-2) !important;
+}
+html[data-rs-skin="apple"][data-rs-appearance="light"] .settings-screen .settings-nav-groups [data-slot="tabs-v2-trigger"]:hover,
+html[data-rs-skin="apple"][data-rs-appearance="light"] .settings-screen .rs-nav-group [data-rs-trigger="1"]:hover {
+  color: var(--rs-text) !important;
+}
+html[data-rs-skin="apple"][data-rs-appearance="light"] .settings-screen .settings-nav-groups [data-slot="tabs-v2-trigger"]:is([data-selected], [aria-selected="true"]),
+html[data-rs-skin="apple"][data-rs-appearance="light"] .settings-screen[data-rs-open="1"] .rs-nav-group [data-rs-trigger="1"] {
+  color: var(--rs-accent-text) !important;
+}
+html[data-rs-skin="apple"][data-rs-appearance="light"] .settings-screen .settings-nav-groups [data-slot="tabs-v2-trigger"]:is([data-selected], [aria-selected="true"]) svg,
+html[data-rs-skin="apple"][data-rs-appearance="light"] .settings-screen[data-rs-open="1"] .rs-nav-group [data-rs-trigger="1"] svg {
+  color: var(--rs-accent-text) !important;
+}
+
+/* ======================================================== barra de rolagem */
+html[data-rs-skin="apple"][data-rs-scroll="show"] ::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+html[data-rs-skin="apple"][data-rs-scroll="show"] ::-webkit-scrollbar-track {
+  background: transparent;
+}
+html[data-rs-skin="apple"][data-rs-scroll="show"] ::-webkit-scrollbar-thumb {
+  background: var(--rs-border-strong);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+html[data-rs-skin="apple"][data-rs-scroll="show"] ::-webkit-scrollbar-thumb:hover {
+  background: var(--rs-text-3);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+/* ============================================================================
+   RESENHA OS v2 — topo seguro para os controles nativos da janela + painel
+   lateral (Contexto, Navegador, Terminal, Revisão) no vidro da marca.
+   Sem backdrop-filter em area grande: fundo quase opaco + hairlines.
+   ============================================================================ */
+
+/* O overlay nativo (minimizar/maximizar/fechar) ocupa 138x44 no canto superior
+   direito. --session-header-inset-end reserva essa faixa: o cabecalho, o botao
+   de revisao (fixo) e as acoes do painel param antes dos controles da janela. */
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] {
+  --session-header-inset-end: 150px;
+  --rs-panel-bg: rgb(25 25 31 / .95);
+  --rs-header-bg: rgb(24 24 30 / .92);
+  --rs-soft-card: rgb(255 255 255 / .055);
+  --rs-soft-card-hover: rgb(255 255 255 / .10);
+  --rs-panel-shadow: 0 22px 54px rgba(0, 0, 0, .38), inset 0 1px 0 rgba(255, 255, 255, .06);
+}
+/* O app grava --session-header-inset-end inline (10px) no container do shell.
+   A variavel com !important vence o inline e reserva o canto dos controles
+   nativos (minimizar/maximizar/fechar) para cabecalho e acoes do painel. */
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #root div[style*="--session-header-inset-end"] {
+  --session-header-inset-end: 150px !important;
+}
+/* Com o painel aberto a coluna do chat nao alcanca o canto nativo; o cabecalho
+   usa a largura toda da coluna. O painel continua reservando o canto pela variavel. */
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #root:has(#review-panel[aria-hidden="false"]) [data-session-title] > div {
+  padding-right: 10px !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"][data-rs-appearance="light"] {
+  --rs-panel-bg: rgb(250 250 252 / .96);
+  --rs-header-bg: rgb(250 250 252 / .94);
+  --rs-soft-card: rgb(120 120 128 / .085);
+  --rs-soft-card-hover: rgb(120 120 128 / .14);
+  --rs-panel-shadow: 0 22px 54px rgba(50, 60, 90, .17), inset 0 1px 0 rgba(255, 255, 255, .75);
+}
+
+/* ------------------------------------------------------ cabecalho da sessao */
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] [data-session-title] {
+  display: block !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] [data-session-title] > div {
+  margin: 6px 0 0 10px;
+  min-height: 48px;
+  padding: 0 var(--session-header-inset-end, 150px) 0 10px !important;
+  background: var(--rs-header-bg) !important;
+  border: 1px solid var(--rs-border) !important;
+  border-radius: 14px !important;
+  box-shadow: var(--rs-card-shadow);
+  box-sizing: border-box;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] [data-session-title] .session-location-label {
+  color: var(--rs-text-2) !important;
+  font-weight: 560 !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] [data-session-title] .session-title-rename > button {
+  color: var(--rs-text) !important;
+  font-weight: 600 !important;
+  border-radius: 7px;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] [data-session-title] .session-header-separator {
+  color: var(--rs-text-3) !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] [data-session-title] [data-slot="session-location-trigger"]:hover,
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] [data-session-title] .session-title-rename > button:hover,
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] [data-session-title] .session-header-actions button[data-component="icon-button-v2"]:hover {
+  background: var(--rs-fill) !important;
+  color: var(--rs-text) !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] [data-session-title] .session-header-actions {
+  gap: 4px !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] [data-session-title] .session-header-actions button[data-component="icon-button-v2"] {
+  width: 28px;
+  height: 28px;
+  border-radius: 9px !important;
+  color: var(--rs-text-2) !important;
+}
+
+/* Pilula de contexto (anel + "16 mil") de volta ao cabecalho. O CSS legado
+   escondia todo progress-circle; aqui ela vira um chip de vidro da marca. */
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] [data-session-title] [data-component="progress-circle"],
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel [data-component="progress-circle"] {
+  display: block !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] [data-session-title] div:has(> [data-component="progress-circle"]),
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel div:has(> [data-component="progress-circle"]) {
+  display: flex !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] [data-session-title] button:has([data-component="progress-circle"]),
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel button:has([data-component="progress-circle"]) {
+  display: inline-flex !important;
+  align-items: center;
+  height: 28px;
+  padding: 0 10px !important;
+  border-radius: 999px !important;
+  border: 1px solid var(--rs-border-soft) !important;
+  background: var(--rs-fill) !important;
+  color: var(--rs-text-2) !important;
+  font-size: 12px !important;
+  font-weight: 560 !important;
+  line-height: 1 !important;
+  transition: background-color .15s ease, color .15s ease, border-color .15s ease;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] [data-session-title] button:has([data-component="progress-circle"]):hover,
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel button:has([data-component="progress-circle"]):hover {
+  background: var(--rs-fill-hover) !important;
+  border-color: var(--rs-border-strong) !important;
+  color: var(--rs-text) !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] [data-session-title] button:has([data-component="progress-circle"]) > span {
+  gap: 6px !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] button:has([data-component="progress-circle"]) [data-slot="progress-circle-background"] {
+  stroke: var(--rs-track) !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] button:has([data-component="progress-circle"]) [data-slot="progress-circle-progress"] {
+  stroke: var(--rs-accent, #0a84ff) !important;
+}
+
+/* ------------------------------------------------------------- painel lateral */
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel {
+  margin: 6px 8px 6px 0 !important;
+  height: calc(100% - 12px) !important;
+  background: var(--rs-panel-bg) !important;
+  border: 1px solid var(--rs-border) !important;
+  border-radius: calc(var(--rs-radius, 16px) + 2px) !important;
+  box-shadow: var(--rs-panel-shadow) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  contain: layout paint;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel :is(
+  [data-slot="session-review-content"],
+  [data-slot="session-side-pane"],
+  .bg-v2-background-bg-base,
+  #browser-panel,
+  [data-component="session-review-v2"],
+  [data-component="browser-preview"]
+) {
+  background: transparent !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel .session-review-v2-tabs-bar {
+  min-height: 46px !important;
+  height: 46px !important;
+  gap: 4px !important;
+  padding: 0 4px 0 6px !important;
+  background: var(--rs-panel-bg) !important;
+  border-bottom: 1px solid var(--rs-hairline) !important;
+  box-sizing: border-box;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel .session-review-v2-tabs-bar .bg-v2-background-bg-base {
+  background: transparent !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel .session-review-v2-tabs-bar [data-slot="tabs-list"] {
+  min-width: 0;
+  gap: 2px !important;
+}
+/* Aba (trigger + fechar) em formato de pilula. */
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel [data-slot="tabs-trigger-wrapper"] {
+  display: flex !important;
+  align-items: center !important;
+  gap: 1px !important;
+  height: 28px !important;
+  max-width: 190px;
+  padding: 0 2px 0 0 !important;
+  border: 0 !important;
+  border-radius: 9px !important;
+  background: transparent !important;
+  color: var(--rs-text-2) !important;
+  font-family: inherit !important;
+  font-size: 12px !important;
+  font-weight: 560 !important;
+  line-height: 1 !important;
+  letter-spacing: -.01em !important;
+  white-space: nowrap !important;
+  transition: background-color .15s ease, color .15s ease !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel [data-slot="tabs-trigger-wrapper"]:hover {
+  background: var(--rs-fill) !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel [data-slot="tabs-trigger-wrapper"]:has([data-slot="tabs-trigger"][data-selected]),
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel [data-slot="tabs-trigger-wrapper"]:has([data-slot="tabs-trigger"][aria-selected="true"]) {
+  background: var(--rs-fill-active) !important;
+  color: var(--rs-text) !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel [data-slot="tabs-trigger-wrapper"] [data-slot="tabs-trigger"] {
+  display: flex !important;
+  align-items: center !important;
+  height: 28px !important;
+  min-width: 0;
+  padding: 0 5px 0 8px !important;
+  border-radius: 9px !important;
+  color: inherit !important;
+  font: inherit !important;
+  letter-spacing: inherit !important;
+  outline: none !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel [data-slot="tabs-trigger-wrapper"] [data-slot="tabs-trigger"] > div {
+  gap: 6px !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel [data-slot="tabs-trigger-wrapper"] [data-slot="tabs-trigger"] svg {
+  width: 14px;
+  height: 14px;
+  opacity: .82;
+  flex: none;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel [data-slot="tabs-trigger-close-button"] {
+  flex: none;
+  margin: 0 !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel [data-slot="tabs-trigger-close-button"] button[data-component="icon-button-v2"] {
+  width: 22px !important;
+  height: 22px !important;
+  border-radius: 7px !important;
+  color: var(--rs-text-2) !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel [data-slot="tabs-trigger-close-button"] button[data-component="icon-button-v2"]:hover {
+  background: var(--rs-fill-hover) !important;
+  color: var(--rs-text) !important;
+}
+/* Aba Contexto: o app nao renderiza titulo, so o fechar; o rotulo entra por CSS. */
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel [data-slot="tabs-trigger-wrapper"][data-rs-ctx-tab] {
+  width: auto !important;
+  padding: 0 2px 0 9px !important;
+  gap: 3px !important;
+  background: var(--rs-fill-active) !important;
+  color: var(--rs-text) !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel [data-slot="tabs-trigger-wrapper"][data-rs-ctx-tab]::before {
+  content: "Contexto";
+  font-size: 12px;
+  font-weight: 560;
+  letter-spacing: -.01em;
+  white-space: nowrap;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel [data-slot="tabs-trigger-wrapper"][data-rs-ctx-tab] [data-slot="tabs-trigger-close-button"] button {
+  display: inline-flex !important;
+}
+
+/* Menu de nova aba: cabecalho proprio + cartoes. */
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel .rs-newtab-list {
+  max-width: 392px !important;
+  gap: 8px !important;
+  padding-top: 26px !important;
+  padding-bottom: 28px !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel .rs-newtab-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0 2px 10px;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel .rs-newtab-title {
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -.02em;
+  color: var(--rs-text);
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel .rs-newtab-sub {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--rs-text-2);
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel .rs-newtab-btn {
+  display: flex !important;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  height: 46px !important;
+  padding: 0 12px !important;
+  border-radius: 12px !important;
+  border: 1px solid var(--rs-border-soft) !important;
+  background: var(--rs-soft-card) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .04);
+  color: var(--rs-text) !important;
+  text-align: start;
+  transition: background-color .15s ease, border-color .15s ease, transform .12s ease;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel .rs-newtab-btn:hover {
+  background: var(--rs-soft-card-hover) !important;
+  border-color: var(--rs-border-strong) !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel .rs-newtab-btn:active {
+  transform: scale(.994);
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel .rs-newtab-btn > span {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  font-size: 13px !important;
+  font-weight: 550 !important;
+  letter-spacing: -.01em;
+  color: var(--rs-text) !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel .rs-newtab-btn > span > svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--rs-text-2) !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel .rs-newtab-btn .rs-ctx-ring {
+  stroke: var(--rs-accent, #0a84ff) !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel .rs-newtab-btn [data-component="keybind-v2"] {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel .rs-newtab-btn [data-slot="keybind-v2-key"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 5px;
+  border: 1px solid var(--rs-border-soft);
+  background: var(--rs-fill);
+  color: var(--rs-text-2);
+  font-size: 9.5px;
+  font-weight: 650;
+  letter-spacing: .02em;
+  line-height: 1;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel .rs-newtab-btn [data-slot="keybind-v2-label"] {
+  font-size: inherit !important;
+  letter-spacing: inherit !important;
+  color: inherit !important;
+}
+
+/* Contexto: cartao de resumo + grade de metricas + mensagens brutas. */
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel [data-slot="session-usage-content"] {
+  padding: 14px 14px 26px !important;
+  gap: 14px !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel .rs-usage-hero {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px;
+  border-radius: 14px;
+  border: 1px solid var(--rs-border-soft);
+  background:
+    radial-gradient(120% 160% at 0% 0%, rgb(var(--rs-accent-rgb, 10 132 255) / .18), transparent 62%),
+    var(--rs-soft-card);
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel .rs-usage-ring {
+  position: relative;
+  width: 52px;
+  height: 52px;
+  flex: none;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel .rs-usage-ring svg {
+  display: block;
+  width: 52px;
+  height: 52px;
+  transform: rotate(-90deg);
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel .rs-usage-ring circle {
+  fill: none;
+  stroke-width: 5;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel .rs-usage-ring .rs-ring-bg {
+  stroke: var(--rs-track);
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel .rs-usage-ring .rs-ring-fg {
+  stroke: var(--rs-accent, #0a84ff);
+  stroke-linecap: round;
+  transition: stroke-dashoffset .35s ease;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel .rs-usage-pct {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12.5px;
+  font-weight: 680;
+  letter-spacing: -.02em;
+  color: var(--rs-text);
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel .rs-usage-meta {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel .rs-usage-kicker {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+  color: var(--rs-accent-text, var(--rs-text-2));
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel .rs-usage-title {
+  font-size: 13.5px;
+  font-weight: 630;
+  letter-spacing: -.01em;
+  color: var(--rs-text);
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel .rs-usage-sub {
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--rs-text-2);
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel [data-slot="session-usage-content"] > .grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 8px !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel [data-slot="session-usage-content"] > .grid > div {
+  gap: 3px !important;
+  min-width: 0;
+  padding: 9px 11px;
+  border-radius: 12px;
+  border: 1px solid var(--rs-border-soft);
+  background: var(--rs-soft-card);
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel [data-slot="session-usage-content"] > .grid > div > div:first-child {
+  font-size: 10.5px !important;
+  font-weight: 560 !important;
+  letter-spacing: .015em;
+  color: var(--rs-text-3) !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel [data-slot="session-usage-content"] > .grid > div > div:last-child {
+  font-size: 13.5px !important;
+  font-weight: 630 !important;
+  line-height: 1.3 !important;
+  color: var(--rs-text) !important;
+  overflow-wrap: anywhere;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel [data-slot="session-usage-content"] [data-component="accordion"] {
+  border: 1px solid var(--rs-border-soft);
+  border-radius: 12px;
+  background: var(--rs-soft-card);
+  overflow: hidden;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel [data-slot="session-usage-content"] [data-slot="accordion-item"] {
+  border-bottom: 1px solid var(--rs-hairline);
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel [data-slot="session-usage-content"] [data-slot="accordion-item"]:last-child {
+  border-bottom: 0;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel [data-slot="session-usage-content"] [data-slot="accordion-trigger"] {
+  width: 100%;
+  padding: 9px 11px !important;
+  font-size: 12px;
+  color: var(--rs-text-2);
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel [data-slot="session-usage-content"] [data-slot="accordion-trigger"]:hover {
+  background: var(--rs-fill);
+}
+
+/* Navegador: barra de endereco e estado vazio no vidro da marca. */
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel [data-component="browser-bar"] {
+  height: 46px !important;
+  gap: 6px !important;
+  padding: 0 10px !important;
+  border-bottom: 1px solid var(--rs-hairline) !important;
+  background: transparent !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel [data-component="browser-bar"] button[data-component="icon-button-v2"] {
+  width: 28px !important;
+  height: 28px !important;
+  border-radius: 8px !important;
+  color: var(--rs-text-2) !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel [data-component="browser-bar"] button[data-component="icon-button-v2"]:hover:not(:disabled) {
+  background: var(--rs-fill) !important;
+  color: var(--rs-text) !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel [data-component="browser-bar"] button:disabled {
+  opacity: .32;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel form[data-component="browser-address"] {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  min-width: 0;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid var(--rs-border-soft);
+  background: var(--rs-fill);
+  transition: border-color .15s ease, background-color .15s ease;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel form[data-component="browser-address"]:focus-within {
+  border-color: rgb(var(--rs-accent-rgb, 10 132 255) / .65);
+  background: var(--rs-fill-hover);
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel form[data-component="browser-address"] > svg {
+  color: var(--rs-text-3) !important;
+  flex: none;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel [data-slot="browser-address-text"] {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel [data-slot="browser-address-input"] {
+  width: 100%;
+  height: 28px;
+  padding: 0 !important;
+  border: 0 !important;
+  outline: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  color: var(--rs-text) !important;
+  font-size: 12.5px !important;
+  font-weight: 450;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel [data-slot="browser-address-input"]::placeholder {
+  color: var(--rs-text-3) !important;
+  opacity: 1;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel [data-component="browser-preview"] > div svg.text-v2-icon-icon-muted {
+  width: 20px;
+  height: 20px;
+  padding: 14px;
+  box-sizing: content-box;
+  border-radius: 15px;
+  border: 1px solid var(--rs-border-soft);
+  background: var(--rs-soft-card);
+  color: var(--rs-accent-text, var(--rs-text)) !important;
+}
+
+/* Terminal: fundo do painel, sem mexer no dimensionamento do canvas. */
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel #terminal-panel {
+  background: transparent !important;
+}
+
+/* Revisao: editor e arvore herdam os tokens da marca; so os quadros ficam planos. */
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel [data-component="session-review-v2"] :is(
+  [data-slot="session-review-v2-sidebar"],
+  [data-slot="session-review-v2-body"]
+) {
+  border-color: var(--rs-hairline) !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel [data-component="text-input-v2"] {
+  border-radius: 9px !important;
+}
+
+/* Contexto: composicao do consumo por tipo de token + maior consumidor. */
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel .rs-usage-breakdown {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 13px 14px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--rs-border-soft);
+  background: var(--rs-soft-card);
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel .rs-ub-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel .rs-ub-title {
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+  color: var(--rs-text-3);
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel .rs-ub-top {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10.5px;
+  line-height: 1.35;
+  white-space: nowrap;
+  color: var(--rs-text-2);
+  font-variant-numeric: tabular-nums;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel .rs-ub-top b {
+  font-weight: 650;
+  color: var(--rs-text);
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel .rs-ub-bar {
+  display: flex;
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--rs-track);
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel .rs-ub-seg {
+  display: block;
+  height: 100%;
+  flex: none;
+  transition: width .32s ease;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel .rs-ub-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel .rs-ub-row {
+  display: grid;
+  grid-template-columns: 7px minmax(70px, 1fr) auto 44px 40px;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  font-size: 11.5px;
+  line-height: 1.25;
+  color: var(--rs-text-2);
+  font-variant-numeric: tabular-nums;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel .rs-ub-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel .rs-ub-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  letter-spacing: -.005em;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel .rs-ub-value {
+  text-align: right;
+  color: var(--rs-text-2);
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel .rs-ub-track {
+  display: block;
+  height: 4px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--rs-track);
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel .rs-ub-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  transition: width .32s ease;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel .rs-ub-pct {
+  text-align: right;
+  color: var(--rs-text-2);
+  font-size: 10.5px;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel .rs-ub-row[data-rs-top] .rs-ub-label,
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel .rs-ub-row[data-rs-top] .rs-ub-value,
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel .rs-ub-row[data-rs-top] .rs-ub-pct {
+  color: var(--rs-text);
+  font-weight: 650;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel .rs-ub-foot {
+  padding-top: 9px;
+  border-top: 1px solid var(--rs-hairline);
+  font-size: 10.5px;
+  line-height: 1.4;
+  color: var(--rs-text-3);
+  font-variant-numeric: tabular-nums;
+}

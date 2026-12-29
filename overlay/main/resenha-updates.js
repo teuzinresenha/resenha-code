@@ -1,0 +1,313 @@
+import { app, ipcMain, BrowserWindow } from "electron";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import crypto from "node:crypto";
+import { spawn } from "node:child_process";
+
+// Atualizador do Resenha Code: consulta o ultimo release no GitHub, baixa o
+// ResenhaCode-Setup.exe com progresso, confere o SHA-256 publicado e instala por cima
+// (o instalador espera este processo sair via /wait-pid). Sem flag RESENHA_DISABLE_UPDATE,
+// nenhuma chamada de rede acontece.
+//
+// Fluxo automatico: ao abrir o app (quando autoUpdate esta ligado em resenha-ui.json, padrao),
+// procura release novo; se houver, baixa, confere o hash, dispara o instalador em /silent e
+// fecha o app — o instalador so troca os arquivos do programa e reabre o Resenha Code.
+// Chats, configuracoes e perfil ficam fora da pasta de instalacao e nao sao tocados.
+const REPO = "teuzinresenha/resenha-code";
+const SETUP_ASSET = "ResenhaCode-Setup.exe";
+const SHA_ASSET = "ResenhaCode-Setup.exe.sha256";
+const versionPattern = /^(?:0|[1-9]\d{0,7})\.(?:0|[1-9]\d{0,7})\.(?:0|[1-9]\d{0,7})$/;
+const AUTO_UPDATE_DELAY_MS = 4000;
+const AUTO_UPDATE_RETRY_MS = 15000;
+const AUTO_UPDATE_ATTEMPTS = 2;
+const PROGRESS_THROTTLE_MS = 250;
+
+export function newerVersion(candidate, current) {
+  if (!versionPattern.test(candidate) || !versionPattern.test(current)) return false;
+  const currentParts = current.split(".").map(Number);
+  for (const [index, part] of candidate.split(".").map(Number).entries()) {
+    if (part !== currentParts[index]) return part > currentParts[index];
+  }
+  return false;
+}
+
+function disabled() {
+  return process.env.RESENHA_DISABLE_UPDATE === "1";
+}
+
+async function fetchLatest() {
+  const response = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, {
+    headers: { Accept: "application/vnd.github+json", "User-Agent": "Resenha-Code-Updater" },
+    signal: AbortSignal.timeout(20000)
+  });
+  if (!response.ok) throw new Error("GitHub respondeu HTTP " + response.status + " ao consultar releases.");
+  return response.json();
+}
+
+function findAsset(release, name) {
+  return (release.assets || []).find(asset => asset.name === name) || null;
+}
+
+async function checkLatest() {
+  const currentVersion = app.getVersion();
+  if (disabled()) return { ok: true, disabled: disabled(), currentVersion, upToDate: true, message: "Atualização automática desativada (RESENHA_DISABLE_UPDATE=1)." };
+  const release = await fetchLatest();
+  const latest = String(release.tag_name || "").replace(/^v/, "");
+  const setup = findAsset(release, SETUP_ASSET);
+  if (!versionPattern.test(latest) || !setup?.browser_download_url) {
+    return { ok: true, disabled: false, currentVersion, upToDate: true, message: "Release mais recente sem ResenhaCode-Setup.exe reconhecível." };
+  }
+  const upToDate = !newerVersion(latest, currentVersion);
+  let expectedSha = "";
+  const digest = String(setup.digest || "");
+  if (/^sha256:[0-9a-f]{64}$/i.test(digest)) expectedSha = digest.slice(7).toLowerCase();
+  const shaAsset = findAsset(release, SHA_ASSET);
+  return {
+    ok: true,
+    disabled: false,
+    currentVersion,
+    latestVersion: latest,
+    upToDate,
+    tag: release.tag_name,
+    url: release.html_url || "",
+    assetUrl: setup.browser_download_url,
+    assetSize: Number(setup.size) || 0,
+    expectedSha,
+    shaUrl: shaAsset?.browser_download_url || "",
+    message: upToDate
+      ? "Você já está na versão mais recente (" + currentVersion + ")."
+      : "Versão " + latest + " disponível (você está na " + currentVersion + ")."
+  };
+}
+
+async function sha256Of(file) {
+  const hash = crypto.createHash("sha256");
+  await new Promise((resolve, reject) => {
+    const stream = fs.createReadStream(file);
+    stream.on("data", chunk => hash.update(chunk));
+    stream.on("error", reject);
+    stream.on("end", resolve);
+  });
+  return hash.digest("hex");
+}
+
+let downloaded = null;
+let downloadPending = null;
+
+// Remove pastas de atualizacoes antigas no temp para o instalador (quase 1 GB) nao acumular.
+function cleanupOldUpdateDirs(keepName) {
+  try {
+    for (const entry of fs.readdirSync(os.tmpdir())) {
+      if (!entry.startsWith("resenha-update-") || entry === keepName) continue;
+      try { fs.rmSync(path.join(os.tmpdir(), entry), { recursive: true, force: true }); } catch {}
+    }
+  } catch {}
+}
+
+async function resolveExpectedSha(info) {
+  let expectedSha = info.expectedSha || "";
+  if (!expectedSha && info.shaUrl) {
+    try {
+      const text = await (await fetch(info.shaUrl, { signal: AbortSignal.timeout(15000) })).text();
+      const match = text.match(/[0-9a-f]{64}/i);
+      if (match) expectedSha = match[0].toLowerCase();
+    } catch {}
+  }
+  return expectedSha;
+}
+
+async function runDownload(info, emit) {
+  const expectedSha = await resolveExpectedSha(info);
+  const dirName = "resenha-update-" + info.latestVersion;
+  cleanupOldUpdateDirs(dirName);
+  const dir = path.join(os.tmpdir(), dirName);
+  fs.mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, SETUP_ASSET);
+  const response = await fetch(info.assetUrl, {
+    headers: { "User-Agent": "Resenha-Code-Updater" },
+    signal: AbortSignal.timeout(15 * 60 * 1000)
+  });
+  if (!response.ok || !response.body) throw new Error("Download do instalador falhou: HTTP " + response.status + ".");
+  const total = Number(response.headers.get("content-length") || info.assetSize || 0);
+  const writer = fs.createWriteStream(file + ".part");
+  let writeError = null;
+  writer.on("error", error => { writeError = error; });
+  let received = 0;
+  let lastEmit = 0;
+  const reader = response.body.getReader();
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (writeError) throw writeError;
+      received += value.length;
+      if (!writer.write(Buffer.from(value))) {
+        await new Promise((resolve, reject) => {
+          const onDrain = () => { cleanup(); resolve(); };
+          const onError = error => { cleanup(); reject(error); };
+          const cleanup = () => { writer.off("drain", onDrain); writer.off("error", onError); };
+          writer.on("drain", onDrain);
+          writer.on("error", onError);
+        });
+      }
+      const now = Date.now();
+      if (now - lastEmit >= PROGRESS_THROTTLE_MS) {
+        lastEmit = now;
+        emit?.({ phase: "download", received, total });
+      }
+    }
+    await new Promise((resolve, reject) => { writer.end(error => (error ? reject(error) : resolve())); });
+    if (writeError) throw writeError;
+  } catch (error) {
+    try { writer.destroy(); } catch {}
+    try { fs.rmSync(file + ".part", { force: true }); } catch {}
+    throw error;
+  }
+  fs.renameSync(file + ".part", file);
+  const actual = await sha256Of(file);
+  if (expectedSha && actual !== expectedSha) {
+    try { fs.rmSync(file, { force: true }); } catch {}
+    throw new Error("SHA-256 do instalador baixado não confere com o publicado. Nada foi instalado.");
+  }
+  downloaded = { file, version: info.latestVersion, sha256: actual, bytes: received };
+  emit?.({ phase: "done", received, total: total || received });
+  return downloaded;
+}
+
+function downloadUpdate(info, emit) {
+  if (downloaded && downloaded.version === info.latestVersion && downloaded.file && fs.existsSync(downloaded.file)) {
+    emit?.({ phase: "done", received: downloaded.bytes, total: downloaded.bytes, cached: true });
+    return Promise.resolve(downloaded);
+  }
+  if (downloadPending) return downloadPending;
+  downloadPending = runDownload(info, emit).finally(() => { downloadPending = null; });
+  return downloadPending;
+}
+
+function launchInstaller() {
+  if (!downloaded?.file || !fs.existsSync(downloaded.file)) throw new Error("Baixe a atualização antes de instalar.");
+  const child = spawn(downloaded.file, ["/wait-pid=" + process.pid, "/silent"], {
+    detached: true,
+    windowsHide: false,
+    stdio: "ignore"
+  });
+  child.unref();
+  return child;
+}
+
+// ------------------------------------------------------------------ fluxo automatico
+let autoStarted = false;
+let autoRunning = false;
+let autoInstalling = false;
+let autoState = { phase: "idle" };
+
+function broadcastUpdates(payload) {
+  for (const win of BrowserWindow.getAllWindows()) {
+    if (!win || win.isDestroyed()) continue;
+    try { win.webContents.send("resenha:update-progress", payload); } catch {}
+  }
+}
+
+function setAutoState(payload) {
+  autoState = { ...payload, at: Date.now() };
+  broadcastUpdates(autoState);
+}
+
+// A preferencia fica em resenha-ui.json (mesmo arquivo das Configuracoes do Resenha).
+function autoUpdateEnabled() {
+  if (disabled()) return false;
+  try {
+    const config = globalThis.resenhaPaths?.config;
+    if (!config) return true;
+    const saved = JSON.parse(fs.readFileSync(path.join(config, "resenha-ui.json"), "utf8"));
+    return saved?.autoUpdate !== false;
+  } catch {
+    return true;
+  }
+}
+
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+async function autoUpdateAttempt() {
+  setAutoState({ phase: "auto-check" });
+  const info = await checkLatest();
+  if (info.disabled) {
+    setAutoState({ phase: "auto-none", reason: "disabled", currentVersion: info.currentVersion });
+    return false;
+  }
+  if (info.upToDate || !info.assetUrl) {
+    setAutoState({ phase: "auto-none", currentVersion: info.currentVersion, latestVersion: info.latestVersion || info.currentVersion });
+    return false;
+  }
+  setAutoState({ phase: "auto-found", currentVersion: info.currentVersion, latestVersion: info.latestVersion, message: info.message });
+  const file = await downloadUpdate(info, payload => setAutoState({ ...payload, auto: true }));
+  setAutoState({ phase: "installing", version: file.version, auto: true });
+  autoInstalling = true;
+  launchInstaller();
+  setTimeout(() => app.quit(), 1200);
+  return true;
+}
+
+async function runAutoUpdate() {
+  autoRunning = true;
+  try {
+    for (let attempt = 1; attempt <= AUTO_UPDATE_ATTEMPTS; attempt++) {
+      try {
+        await autoUpdateAttempt();
+        return;
+      } catch (error) {
+        if (attempt >= AUTO_UPDATE_ATTEMPTS || !autoUpdateEnabled()) {
+          setAutoState({ phase: "auto-error", message: error?.message || String(error), auto: true });
+          return;
+        }
+        setAutoState({ phase: "auto-retry", message: error?.message || String(error), auto: true });
+        await sleep(AUTO_UPDATE_RETRY_MS);
+        if (!autoUpdateEnabled()) return;
+      }
+    }
+  } finally {
+    autoRunning = false;
+  }
+}
+
+function startAutoUpdate() {
+  if (autoStarted) return;
+  autoStarted = true;
+  if (disabled()) {
+    setAutoState({ phase: "auto-none", reason: "disabled" });
+    return;
+  }
+  const timer = setTimeout(() => {
+    if (autoRunning || autoInstalling) return;
+    if (!autoUpdateEnabled()) {
+      setAutoState({ phase: "auto-none", reason: "setting-off" });
+      return;
+    }
+    runAutoUpdate().catch(error => setAutoState({ phase: "auto-error", message: error?.message || String(error), auto: true }));
+  }, AUTO_UPDATE_DELAY_MS);
+  timer.unref?.();
+}
+
+export function registerResenhaUpdates() {
+  ipcMain.handle("resenha:app-version", () => app.getVersion());
+  ipcMain.handle("resenha:update-status", () => ({ ready: true, disabled: disabled(), currentVersion: app.getVersion(), auto: autoState }));
+  ipcMain.handle("resenha:update-check", async () => checkLatest());
+  ipcMain.handle("resenha:update-check-install", async () => {
+    const result = await checkLatest();
+    return { ...result, ready: !result.disabled };
+  });
+  ipcMain.handle("resenha:update-download", async event => {
+    const info = await checkLatest();
+    if (info.disabled || info.upToDate || !info.assetUrl) throw new Error(info.message || "Nenhuma atualização para baixar.");
+    return downloadUpdate(info, payload => {
+      if (!event.sender.isDestroyed()) event.sender.send("resenha:update-progress", payload);
+    });
+  });
+  ipcMain.handle("resenha:update-install", async () => {
+    launchInstaller();
+    setTimeout(() => app.quit(), 1200);
+    return { ok: true, installing: downloaded.version };
+  });
+  app.whenReady().then(() => { startAutoUpdate(); });
+}

@@ -1,0 +1,28 @@
+{
+    "name":  "skw-crack-v3-mcp",
+    "version":  "3.0.0",
+    "description":  "SKW CRACK V3 MCP - sessao permanente no chat, fingerprint, anti-cheat detect, bypass planner, mini-agentes, memoria, plano por protecao, cache rapido.",
+    "type":  "module",
+    "main":  "dist/index.js",
+    "bin":  {
+                "skw-crack-v3-mcp":  "dist/index.js"
+            },
+    "scripts":  {
+                    "build":  "tsc -p tsconfig.json",
+                    "start":  "node dist/index.js",
+                    "dev":  "node --enable-source-maps dist/index.js",
+                    "check":  "tsc --noEmit -p tsconfig.json"
+                },
+    "engines":  {
+                    "node":  "\u003e=20"
+                },
+    "dependencies":  {
+                         "@modelcontextprotocol/sdk":  "^1.17.0",
+                         "zod":  "^3.23.8"
+                     },
+    "devDependencies":  {
+                            "@types/node":  "^22.10.2",
+                            "typescript":  "^5.7.2"
+                        }
+}
+

@@ -1,0 +1,1242 @@
+@import url('./resenha-tokens.css');
+
+html[data-resenha-palette="aurora"] { --resenha-accent-2: #8ee3cd; --resenha-glass: rgba(12, 35, 32, .76); }
+html[data-resenha-palette="nebula"] { --resenha-accent-2: #c6a4ff; --resenha-glass: rgba(32, 20, 46, .78); }
+html[data-resenha-palette="grid"] { --resenha-accent-2: #8ecbff; --resenha-glass: rgba(15, 32, 49, .80); }
+html[data-resenha-palette="mono"] { --resenha-accent-2: #d2d2d2; --resenha-glass: rgba(25, 25, 25, .82); }
+html[data-resenha-palette="grid"] #resenha-shade {
+  background-image: linear-gradient(rgba(142, 203, 255, .12) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(142, 203, 255, .12) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+dialog.resenha-modal.resenha-preferences { width: min(850px, 94vw); max-height: 90vh; overflow-y: auto; }
+.resenha-pref-tabs, .resenha-pref-subtabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.resenha-preferences button[aria-pressed="true"] { border-color: var(--resenha-accent-2); color: var(--resenha-accent-2); }
+.resenha-pref-content > label { display: flex; align-items: center; gap: 12px; margin: 12px 0; }
+.resenha-pref-content select { background: #151b25; color: var(--resenha-ink); border: 1px solid var(--resenha-line); border-radius: 8px; padding: 8px; }
+.resenha-preferences .resenha-modal {
+  position: static; display: block; width: auto; max-width: none; max-height: none;
+  margin: 0 !important; padding: 0 !important; border: 0 !important; background: transparent !important; box-shadow: none; overflow: visible;
+}
+.resenha-preferences .resenha-pref-content > label { display: flex; }
+.resenha-preferences [hidden] { display: none !important; }
+.resenha-preferences > footer { display: flex; justify-content: flex-end; margin-top: 16px; }
+
+:root {
+  --resenha-wallpaper-opacity: .72;
+  --resenha-wallpaper-blur: 0px;
+  --resenha-ink: #eef3fa;
+  --resenha-muted: #b3bfd0;
+  --resenha-faint: #8b96a8;
+  --resenha-line: rgba(255, 255, 255, .15);
+  --resenha-line-strong: rgba(255, 255, 255, .30);
+  --resenha-glass: rgba(12, 16, 23, .52);
+  --resenha-glass-solid: rgba(12, 16, 23, .86);
+  --resenha-glass-btn: rgba(255, 255, 255, .07);
+  --resenha-glass-btn-hover: rgba(255, 255, 255, .16);
+  --resenha-accent: #e6eef8;
+  --resenha-accent-2: #a9d6ea;
+  --resenha-ok: #9fe3c3;
+  --resenha-warn: #f0c68c;
+  --resenha-shadow: 0 18px 54px rgba(0, 0, 0, .45);
+}
+
+html { background: #07090d !important; }
+html, body { color: var(--resenha-ink); }
+body { background: transparent !important; }
+#root { position: relative; z-index: 1; background: transparent !important; }
+
+/* ---------- Fundo: imagem opcional + starfield limpo (padrão) ---------- */
+#resenha-wallpaper {
+  position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  background-image: var(--resenha-wallpaper-image, url('./resenha-bg.jpg'));
+  background-position: center 32%;
+  background-size: cover;
+  background-repeat: no-repeat;
+  opacity: var(--resenha-wallpaper-opacity);
+  filter: blur(var(--resenha-wallpaper-blur));
+  transform: scale(1.04);
+  transition: opacity .2s ease, filter .2s ease;
+}
+html[data-resenha-wallpaper="off"] #resenha-wallpaper { display: none; }
+#resenha-shade {
+  position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  background:
+    radial-gradient(1200px 600px at 50% 0%, rgba(30, 40, 60, .18), transparent 65%),
+    radial-gradient(1000px 700px at 50% 100%, rgba(10, 14, 22, .35), transparent 70%),
+    linear-gradient(180deg, rgba(7, 9, 13, .10), rgba(7, 9, 13, .04) 42%, rgba(7, 9, 13, .28));
+}
+/* Superficies do app viram vidro sobre a foto */
+.bg-v2-background-bg-deep { background-color: transparent !important; }
+.bg-v2-background-bg-base { background-color: rgba(9, 12, 18, .22) !important; }
+div[data-component="new-session"] {
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+/* ---------- Botoes de vidro (sem cor, sem roxo) ---------- */
+.resenha-tools button, .resenha-modal button {
+  color: var(--resenha-ink);
+  background: var(--resenha-glass-btn);
+  border: 1px solid var(--resenha-line);
+  border-radius: 9px;
+  padding: 5px 10px;
+  font-family: ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  font-size: 11px;
+  font-weight: 550;
+  line-height: 1.3;
+  letter-spacing: .01em;
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  transition: background .15s ease, border-color .15s ease, transform .1s ease;
+  -webkit-app-region: no-drag;
+}
+.resenha-tools button:hover, .resenha-modal button:hover {
+  background: var(--resenha-glass-btn-hover);
+  border-color: var(--resenha-line-strong);
+}
+.resenha-tools button:active, .resenha-modal button:active { transform: translateY(1px); }
+.resenha-tools button:disabled, .resenha-modal button:disabled { opacity: .55; cursor: wait; }
+.resenha-tools button:focus-visible, .resenha-modal button:focus-visible {
+  outline: 2px solid rgba(230, 238, 248, .65); outline-offset: 2px;
+}
+.resenha-tools .resenha-jailbreak, .resenha-modal .resenha-primary {
+  background: linear-gradient(135deg, rgba(255, 255, 255, .26), rgba(190, 214, 235, .10));
+  border-color: rgba(255, 255, 255, .42);
+  color: #ffffff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), 0 6px 20px rgba(0, 0, 0, .25);
+}
+.resenha-tools .resenha-jailbreak:hover, .resenha-modal .resenha-primary:hover {
+  background: linear-gradient(135deg, rgba(255, 255, 255, .36), rgba(190, 214, 235, .16));
+  border-color: rgba(255, 255, 255, .62);
+}
+.resenha-tools .resenha-system[aria-pressed="true"] {
+  border-color: rgba(159, 227, 195, .65);
+  color: var(--resenha-ok);
+  background: rgba(159, 227, 195, .10);
+}
+.resenha-tools .resenha-autowarp { display: inline-flex; align-items: center; gap: 6px; }
+.resenha-tools .resenha-autowarp::after {
+  content: "";
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--resenha-faint);
+  transition: background .15s ease, box-shadow .15s ease;
+}
+.resenha-tools .resenha-autowarp[aria-pressed="true"] {
+  border-color: rgba(240, 198, 140, .65);
+  color: var(--resenha-warn);
+  background: rgba(240, 198, 140, .10);
+}
+.resenha-tools .resenha-autowarp[aria-pressed="true"]::after {
+  background: var(--resenha-warn);
+  box-shadow: 0 0 8px rgba(240, 198, 140, .8);
+}
+.resenha-tools .resenha-autowarp[data-busy="1"] { animation: resenha-autowarp-pulse 1s ease-in-out infinite; }
+@keyframes resenha-autowarp-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .5; } }
+.resenha-tools .resenha-jailbreak-lib { display: inline-flex; align-items: center; gap: 6px; }
+.resenha-tools .resenha-jailbreak-lib[data-active="true"] {
+  border-color: rgba(159, 227, 195, .60);
+  color: var(--resenha-ok);
+  background: rgba(159, 227, 195, .10);
+}
+.resenha-tools .resenha-jailbreak-lib[data-active="true"]::after {
+  content: "";
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--resenha-ok);
+  box-shadow: 0 0 8px rgba(159, 227, 195, .8);
+}
+/* Fundo e Skills nao tem botao na barra: vivem em Configuracoes (Aparencia/Extensoes). */
+
+/* ---------- Marca e chip de estado ---------- */
+.resenha-logo {
+  width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, .42);
+  background: linear-gradient(145deg, rgba(255, 255, 255, .26), rgba(255, 255, 255, .04));
+  color: #ffffff;
+  font: 800 14px/1 ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  text-shadow: 0 0 14px rgba(255, 255, 255, .45);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28);
+}
+.resenha-logo-sm { width: 18px; height: 18px; border-radius: 6px; font-size: 11px; }
+.resenha-tools .resenha-proxy {
+  font: 600 9.5px/1.2 ui-monospace, Consolas, monospace;
+  letter-spacing: .04em;
+  color: var(--resenha-muted);
+  padding: 4px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--resenha-line);
+  background: rgba(255, 255, 255, .04);
+  white-space: nowrap;
+  flex: none;
+  user-select: none;
+}
+.resenha-proxy[data-state="on"] { color: var(--resenha-ok) !important; border-color: rgba(159, 227, 195, .35) !important; }
+.resenha-proxy[data-state="system"] { color: var(--resenha-accent-2) !important; border-color: rgba(169, 214, 234, .35) !important; }
+.resenha-proxy[data-state="off"] { color: var(--resenha-warn) !important; border-color: rgba(240, 198, 140, .30) !important; }
+
+/* ---------- Compositor de vidro + barra unica ---------- */
+/* O blur do chat foi removido (2.11.2): o compositor e as superficies do overlay usam so
+   transparencia; o blur da foto continua por conta de --resenha-wallpaper-blur. */
+form[data-component="composer"] {
+  border: 1px solid var(--resenha-line-strong) !important;
+  background: var(--resenha-glass) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, .36), inset 0 1px 0 rgba(255, 255, 255, .09) !important;
+  border-radius: 18px !important;
+  transition: border-color .2s ease, box-shadow .2s ease;
+}
+/* O seletor de agente permanece visível. */
+form[data-component="composer"]:focus-within {
+  border-color: rgba(255, 255, 255, .44) !important;
+  box-shadow: 0 18px 52px rgba(0, 0, 0, .42), inset 0 1px 0 rgba(255, 255, 255, .12), 0 0 0 1px rgba(255, 255, 255, .08) !important;
+}
+/* Barra unica: nowrap garante que nenhum botao desca para uma segunda linha quando o
+   compositor estreita ou um label temporario cresce. A densidade (data-density) e medida
+   pelo ResizeObserver em resenha-custom.js sobre a largura real da barra. */
+.resenha-tools {
+  display: flex; align-items: center; flex-wrap: nowrap; gap: 6px;
+  min-width: 0;
+  overflow-x: auto; overflow-y: hidden;
+  scrollbar-width: none;
+  padding: 7px 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, .08);
+  background: linear-gradient(90deg, rgba(255, 255, 255, .05), rgba(255, 255, 255, .012));
+  border-radius: 18px 18px 0 0;
+  font-family: ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  -webkit-app-region: no-drag;
+  user-select: none;
+}
+.resenha-tools::-webkit-scrollbar { display: none; }
+.resenha-tools > * { flex: 0 0 auto; }
+.resenha-tools[data-density="medium"] { gap: 5px; padding: 6px 8px; }
+.resenha-tools[data-density="medium"] .resenha-brand-text { display: none; }
+.resenha-tools[data-density="medium"] button { padding: 4px 8px; }
+.resenha-tools[data-density="narrow"] { gap: 4px; padding: 6px 7px; }
+.resenha-tools[data-density="narrow"] .resenha-mark,
+.resenha-tools[data-density="narrow"] .resenha-tools-sep { display: none; }
+.resenha-tools[data-density="narrow"] button { padding: 4px 7px; font-size: 10.5px; }
+.resenha-tools[data-density="narrow"] .resenha-proxy { font-size: 9px; padding: 3px 6px; letter-spacing: .02em; }
+.resenha-tools[data-density="tight"] { gap: 3px; padding: 5px 6px; }
+.resenha-tools[data-density="tight"] .resenha-mark,
+.resenha-tools[data-density="tight"] .resenha-tools-sep { display: none; }
+.resenha-tools[data-density="tight"] button { padding: 4px 6px; font-size: 10px; }
+.resenha-tools[data-density="tight"] .resenha-proxy { font-size: 8.5px; padding: 3px 5px; letter-spacing: 0; }
+.resenha-tools .resenha-mark {
+  display: inline-flex; align-items: center; gap: 6px;
+  margin-right: auto;
+  color: var(--resenha-muted);
+  letter-spacing: .16em;
+  font: 700 10px/1 ui-monospace, Consolas, monospace;
+  white-space: nowrap;
+  flex: none;
+}
+.resenha-tools-sep { width: 1px; height: 18px; background: var(--resenha-line); flex: none; }
+.resenha-tools .resenha-undo { border-style: dashed; }
+.resenha-tools .resenha-undo[hidden] { display: none; }
+
+/* ---------- Microfone (ditado por voz) ao lado do Enviar ---------- */
+.resenha-mic {
+  width: 28px; height: 28px; flex: none;
+  display: inline-flex; align-items: center; justify-content: center;
+  margin-right: 2px; padding: 0;
+  color: var(--resenha-muted);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+  transition: background .15s ease, border-color .15s ease, color .15s ease, transform .1s ease;
+}
+.resenha-mic:hover { color: var(--resenha-ink); background: rgba(255, 255, 255, .10); border-color: var(--resenha-line); }
+.resenha-mic:active { transform: translateY(1px); }
+.resenha-mic:focus-visible { outline: 2px solid rgba(230, 238, 248, .65); outline-offset: 2px; }
+.resenha-mic svg { display: block; pointer-events: none; }
+.resenha-mic[data-state="starting"], .resenha-mic[data-state="transcribing"] { cursor: wait; color: var(--resenha-accent-2); }
+.resenha-mic[data-state="starting"] svg, .resenha-mic[data-state="transcribing"] svg { animation: resenha-mic-spin .9s linear infinite; }
+.resenha-mic[data-state="recording"] {
+  color: #ff9a9a;
+  background: rgba(255, 107, 107, .16);
+  border-color: rgba(255, 138, 138, .55);
+  animation: resenha-mic-pulse 1.15s ease-in-out infinite;
+}
+@keyframes resenha-mic-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 107, 107, .38); }
+  50% { box-shadow: 0 0 0 5px rgba(255, 107, 107, 0); }
+}
+@keyframes resenha-mic-spin { to { transform: rotate(360deg); } }
+
+/* ---------- Wordmark Resenha (substitui o logo do app na tela inicial) ---------- */
+[data-component="new-session-wordmark"] {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  border-radius: 0 !important;
+}
+[data-component="new-session-wordmark"] [data-slot="wordmark-box"] { display: none !important; }
+.resenha-wordmark {
+  display: flex; align-items: center; justify-content: center; gap: 16px;
+  padding: 6px 8px;
+  user-select: none;
+  animation: resenha-wordmark-in .45s ease-out both;
+}
+.resenha-wordmark-mark {
+  width: 62px; height: 62px; flex: none;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, .42);
+  background: linear-gradient(145deg, rgba(255, 255, 255, .28), rgba(255, 255, 255, .05)), rgba(10, 14, 20, .50);
+  color: #ffffff;
+  font: 800 35px/1 ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  text-shadow: 0 2px 18px rgba(180, 210, 240, .45);
+  box-shadow: 0 16px 44px rgba(0, 0, 0, .42), inset 0 1px 0 rgba(255, 255, 255, .34);
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+}
+.resenha-wordmark-name {
+  font: 800 clamp(34px, 4.6vw, 58px)/1 ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  letter-spacing: .10em;
+  color: #f4f8fd;
+  text-shadow: 0 4px 28px rgba(0, 0, 0, .55), 0 0 30px rgba(160, 200, 240, .22);
+}
+.resenha-wordmark-code {
+  font: 600 11px/1 ui-monospace, Consolas, monospace;
+  letter-spacing: .32em;
+  color: var(--resenha-muted);
+  padding: 7px 9px 7px 12px;
+  border: 1px solid var(--resenha-line);
+  border-radius: 999px;
+  background: rgba(10, 14, 20, .42);
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+}
+@keyframes resenha-wordmark-in {
+  from { opacity: 0; transform: translateY(8px) scale(.98); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ---------- Modais ---------- */
+.resenha-modal {
+  position: fixed;
+  inset: 0;
+  margin: auto !important;
+  height: fit-content;
+  color: var(--resenha-ink) !important;
+  background: var(--resenha-glass-solid) !important;
+  width: min(640px, 92vw);
+  max-height: 88vh;
+  overflow-y: auto;
+  border: 1px solid var(--resenha-line-strong) !important;
+  border-radius: 20px !important;
+  padding: 24px !important;
+  box-shadow: 0 28px 100px rgba(0, 0, 0, .65), inset 0 1px 0 rgba(255, 255, 255, .10);
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  font-family: ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+}
+.resenha-modal::backdrop { background: rgba(3, 5, 8, .62); }
+.resenha-modal h2 { font: 650 20px/1.3 ui-sans-serif, system-ui, "Segoe UI", sans-serif; margin: 0 0 6px; color: #ffffff; letter-spacing: .01em; }
+.resenha-modal p { color: var(--resenha-muted); font: 12.5px/1.6 ui-sans-serif, system-ui, "Segoe UI", sans-serif; margin: 6px 0 16px; }
+.resenha-modal label { display: block; font: 12.5px/1.5 ui-sans-serif, system-ui, "Segoe UI", sans-serif; color: var(--resenha-ink); margin: 16px 0 7px; }
+.resenha-modal code {
+  font: 11.5px ui-monospace, Consolas, monospace;
+  color: var(--resenha-accent-2);
+  background: rgba(255, 255, 255, .06);
+  padding: 1px 5px;
+  border-radius: 5px;
+}
+.resenha-modal .resenha-hint { font-size: 11px; color: var(--resenha-faint); }
+.resenha-inline-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+.resenha-modal textarea {
+  width: 100%; min-height: 220px; resize: vertical;
+  padding: 12px 14px;
+  color: var(--resenha-ink);
+  background: rgba(7, 9, 13, .62);
+  border: 1px solid var(--resenha-line);
+  border-radius: 12px;
+  font: 12.5px/1.6 ui-monospace, Consolas, monospace;
+  box-sizing: border-box;
+}
+.resenha-modal textarea:focus { outline: 2px solid rgba(255, 255, 255, .35); border-color: var(--resenha-line-strong); }
+.resenha-modal input[type=range] { width: 100%; accent-color: #dbe6f2; }
+.resenha-modal input[type=checkbox] { accent-color: #dbe6f2; width: 15px; height: 15px; }
+.resenha-modal input[type=text], .resenha-modal input[type=url], .resenha-modal input[type=password], .resenha-modal input:not([type]) {
+  display: block; box-sizing: border-box; width: 100%; margin-top: 6px; padding: 10px 12px;
+  border: 1px solid var(--resenha-line); border-radius: 10px;
+  background: rgba(7, 9, 13, .62); color: var(--resenha-ink); font: 13px ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+}
+.resenha-modal input[type=text]:focus, .resenha-modal input[type=search]:focus { outline: 2px solid rgba(255, 255, 255, .35); border-color: var(--resenha-line-strong); }
+.resenha-modal footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+.resenha-modal .resenha-cancel { background: rgba(255, 255, 255, .04); }
+.resenha-modal output { color: var(--resenha-accent-2); font: 600 12px ui-monospace, Consolas, monospace; margin-left: 6px; }
+
+/* ---------- Modal Jailbreak ---------- */
+.resenha-jailbreak-modal { width: min(760px, 94vw); }
+.resenha-jailbreak-modal p { margin: 6px 0 10px; }
+.resenha-jb-status {
+  display: flex; align-items: center; gap: 9px;
+  margin: 10px 0 6px;
+  padding: 9px 12px;
+  border: 1px solid var(--resenha-line);
+  border-radius: 11px;
+  background: rgba(255, 255, 255, .04);
+  color: var(--resenha-muted);
+  font: 12px/1.45 ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  transition: border-color .15s ease, background .15s ease, color .15s ease;
+}
+.resenha-jb-status[data-active="true"] {
+  border-color: rgba(159, 227, 195, .55);
+  background: rgba(159, 227, 195, .08);
+  color: #d9f5e8;
+}
+.resenha-jb-dot {
+  width: 8px; height: 8px; flex: none; border-radius: 50%;
+  background: var(--resenha-faint);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .18);
+}
+.resenha-jb-status[data-active="true"] .resenha-jb-dot {
+  background: var(--resenha-ok);
+  box-shadow: 0 0 9px rgba(159, 227, 195, .8);
+}
+.resenha-jb-folder {
+  font: 11px/1.5 ui-monospace, Consolas, monospace !important;
+  color: var(--resenha-faint) !important;
+  margin: 0 0 10px !important;
+  min-height: 1.25em;
+  word-break: break-all;
+}
+.resenha-jb-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.resenha-modal .resenha-jb-search {
+  flex: 1 1 200px; min-width: 0;
+  box-sizing: border-box;
+  padding: 7px 11px;
+  border: 1px solid var(--resenha-line);
+  border-radius: 9px;
+  background: rgba(7, 9, 13, .62);
+  color: var(--resenha-ink);
+  font: 12px ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+}
+.resenha-jailbreak-modal .resenha-jb-toolbar button { padding: 7px 10px; }
+.resenha-jb-list {
+  list-style: none;
+  margin: 0 0 10px;
+  padding: 4px;
+  display: flex; flex-direction: column; gap: 3px;
+  max-height: 190px; overflow-y: auto;
+  border: 1px solid var(--resenha-line);
+  border-radius: 12px;
+  background: rgba(7, 9, 13, .50);
+}
+.resenha-jb-list li { margin: 0; padding: 0; }
+.resenha-modal .resenha-jb-item {
+  width: 100%;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  text-align: left;
+  padding: 8px 10px !important;
+  border: 1px solid transparent !important;
+  border-radius: 9px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  white-space: normal;
+  cursor: pointer;
+}
+.resenha-modal .resenha-jb-item:hover { background: rgba(255, 255, 255, .08) !important; border-color: var(--resenha-line) !important; }
+.resenha-modal .resenha-jb-item[data-selected="true"] { background: rgba(255, 255, 255, .11) !important; border-color: rgba(255, 255, 255, .30) !important; }
+.resenha-modal .resenha-jb-item[data-active="true"] { border-color: rgba(159, 227, 195, .48) !important; }
+.resenha-jb-file-name { font: 12px/1.4 ui-sans-serif, system-ui, "Segoe UI", sans-serif; color: var(--resenha-ink); word-break: break-all; overflow-wrap: anywhere; }
+.resenha-jb-file-meta { font: 10.5px/1.4 ui-monospace, Consolas, monospace; color: var(--resenha-faint); white-space: nowrap; flex: none; }
+.resenha-jb-item[data-active="true"] .resenha-jb-file-meta { color: var(--resenha-ok); }
+.resenha-jb-empty { padding: 14px 10px !important; text-align: center; color: var(--resenha-faint); font: 12px/1.5 ui-sans-serif, system-ui, "Segoe UI", sans-serif; }
+.resenha-jb-editor-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 8px 0 6px; color: var(--resenha-muted); font: 600 11.5px/1.4 ui-sans-serif, system-ui, "Segoe UI", sans-serif; }
+.resenha-jb-chars { font: 10.5px/1.4 ui-monospace, Consolas, monospace; color: var(--resenha-faint); }
+.resenha-jailbreak-modal .resenha-jb-text { min-height: 170px; }
+.resenha-jailbreak-modal .resenha-jb-name-label { margin: 10px 0 0 !important; font-size: 11.5px !important; color: var(--resenha-faint) !important; }
+.resenha-jailbreak-modal .resenha-jb-name-label input { margin-top: 6px; font: 12.5px ui-monospace, Consolas, monospace; }
+.resenha-jb-footer { display: flex !important; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 16px !important; }
+.resenha-jb-spacer { flex: 1 1 auto; }
+.resenha-modal .resenha-jb-deactivate:not(:disabled) { color: var(--resenha-warn); border-color: rgba(240, 198, 140, .38); }
+.resenha-modal .resenha-jb-deactivate:not(:disabled):hover { background: rgba(240, 198, 140, .12); }
+
+/* ---------- Modal Skills ---------- */
+.resenha-skills-modal { width: min(880px, 94vw); }
+.resenha-skills-modal p { margin: 6px 0 10px; }
+.resenha-sk-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.resenha-modal .resenha-sk-search {
+  flex: 1 1 220px; min-width: 0;
+  box-sizing: border-box;
+  padding: 7px 11px;
+  border: 1px solid var(--resenha-line);
+  border-radius: 9px;
+  background: rgba(7, 9, 13, .62);
+  color: var(--resenha-ink);
+  font: 12px ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+}
+.resenha-skills-modal .resenha-sk-toolbar button { padding: 7px 10px; }
+.resenha-sk-count { font: 10.5px/1.45 ui-monospace, Consolas, monospace !important; color: var(--resenha-faint) !important; margin: 0 0 6px !important; min-height: 1.3em; }
+.resenha-sk-list {
+  list-style: none;
+  margin: 0;
+  padding: 4px;
+  display: flex; flex-direction: column; gap: 3px;
+  max-height: 48vh; overflow-y: auto;
+  border: 1px solid var(--resenha-line);
+  border-radius: 12px;
+  background: rgba(7, 9, 13, .50);
+}
+.resenha-sk-item {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+  margin: 0; padding: 7px 8px;
+  border: 1px solid transparent; border-radius: 9px;
+}
+.resenha-sk-item:hover { background: rgba(255, 255, 255, .05); border-color: var(--resenha-line); }
+.resenha-sk-main { min-width: 0; flex: 1 1 240px; display: flex; flex-direction: column; gap: 2px; }
+.resenha-sk-name { font: 600 12.5px/1.35 ui-sans-serif, system-ui, "Segoe UI", sans-serif; color: var(--resenha-ink); overflow-wrap: anywhere; }
+.resenha-sk-id { font: 10.5px/1.35 ui-monospace, Consolas, monospace; color: var(--resenha-faint); overflow-wrap: anywhere; }
+.resenha-sk-desc { font: 11.5px/1.45 ui-sans-serif, system-ui, "Segoe UI", sans-serif; color: var(--resenha-muted); overflow-wrap: anywhere; }
+.resenha-sk-actions { display: flex; align-items: center; gap: 6px; flex: none; }
+.resenha-modal .resenha-sk-actions button { padding: 5px 8px; font-size: 10.5px; }
+.resenha-sk-empty { padding: 16px 10px !important; text-align: center; color: var(--resenha-faint); font: 12px/1.5 ui-sans-serif, system-ui, "Segoe UI", sans-serif; }
+.resenha-skills-modal .resenha-sk-footer { display: flex; justify-content: flex-end; margin-top: 14px; }
+
+/* ---------- Modal Fundo ---------- */
+.resenha-wallpaper-modal { width: min(720px, 94vw); }
+.resenha-wallpaper-modal p { margin: 6px 0 10px; }
+.resenha-wp-preview {
+  height: 220px; border-radius: 14px;
+  border: 1px solid var(--resenha-line);
+  background-color: rgba(7, 9, 13, .72);
+  background-size: cover; background-position: center; background-repeat: no-repeat;
+  overflow: hidden;
+}
+.resenha-wp-preview[data-mode="default"] { background-image: url('./resenha-bg.jpg'); background-position: center 32%; }
+.resenha-wp-preview[data-mode="off"] { background-image: none; background-color: rgba(7, 9, 13, .72); }
+.resenha-wp-current { font: 11px/1.5 ui-monospace, Consolas, monospace !important; color: var(--resenha-faint) !important; margin: 10px 0 4px !important; min-height: 1.3em; word-break: break-all; }
+.resenha-wp-note { font: 11.5px/1.45 ui-sans-serif, system-ui, "Segoe UI", sans-serif; color: var(--resenha-accent-2); margin: 0 0 10px !important; min-height: 1.2em; }
+.resenha-wp-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.resenha-wp-actions .resenha-wp-spacer { flex: 1 1 auto; }
+.resenha-modal .resenha-wp-actions button { padding: 8px 12px; }
+
+/* ---------- Toast ---------- */
+.resenha-toast {
+  position: fixed; bottom: 26px; left: 50%; transform: translateX(-50%);
+  z-index: 2147483000;
+  max-width: min(640px, 90vw);
+  padding: 12px 18px;
+  border: 1px solid var(--resenha-line-strong);
+  border-radius: 14px;
+  background: rgba(10, 13, 19, .92);
+  color: var(--resenha-ink);
+  box-shadow: 0 16px 54px rgba(0, 0, 0, .6);
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  font: 13px/1.5 ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+}
+
+/* ---------- Provedores ---------- */
+.resenha-provider-dialog { max-height: 86vh; overflow-y: auto; }
+.resenha-provider-dialog textarea { min-height: 110px; }
+.resenha-provider-card {
+  border: 1px solid var(--resenha-line) !important;
+  border-radius: 14px !important;
+  padding: 18px !important;
+  background: rgba(255, 255, 255, .04) !important;
+  color: var(--resenha-ink) !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+}
+.resenha-provider-card p { font-size: 12px; color: var(--resenha-muted); margin: 8px 0 14px; }
+.resenha-add-provider {
+  color: var(--resenha-ink) !important;
+  background: var(--resenha-glass-btn) !important;
+  border: 1px solid var(--resenha-line) !important;
+  border-radius: 9px !important;
+  padding: 9px 13px !important;
+  cursor: pointer; font-size: 12px;
+}
+.resenha-add-provider:hover { background: var(--resenha-glass-btn-hover) !important; }
+.resenha-provider-feedback { min-height: 1.2em; color: var(--resenha-accent-2); }
+
+/* ---------- Ajustes do app ---------- */
+html[data-resenha-compact="true"] [data-component="composer-editor"] { font-size: 12px !important; line-height: 1.5 !important; }
+html[data-resenha-compact="true"] .resenha-tools { padding: 3px 9px; }
+html[data-resenha-compact="true"] .resenha-tools .resenha-mark { display: none; }
+
+@media (max-width: 760px) {
+  .resenha-tools .resenha-mark .resenha-brand-text { display: none; }
+  .resenha-wordmark-code { display: none; }
+  .resenha-jb-spacer { display: none; }
+}
+@media (max-width: 560px) {
+  .resenha-tools-sep { display: none; }
+  .resenha-jb-file-meta { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .resenha-tools button, .resenha-modal button, .resenha-mic, [data-component="composer"], #resenha-wallpaper, .resenha-wordmark, .resenha-jb-status { transition: none !important; animation: none !important; }
+}
+
+/* Indicador nativo de uso do contexto (tokens/custo) nao faz parte desta UI: esconde o SVG,
+   o wrapper do indicador na aba (pai direto do SVG) e o botao de uso no cabecalho. */
+[data-component="progress-circle"],
+div:has(> [data-component="progress-circle"]),
+button:has([data-component="progress-circle"]) {
+  display: none !important;
+}
+
+/* Conversas e compositor sem desfoque. */
+[data-component="composer"], [data-component="message"], [data-component="session-turn"], [data-component="composer"] *, [data-component="message"] * {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+/* Interface e movimento */
+#resenha-wallpaper {
+  transition: opacity var(--resenha-motion-normal) ease;
+}
+
+:root {
+  --resenha-motion-fast: 140ms;
+  --resenha-motion-normal: 190ms;
+  --resenha-ease: cubic-bezier(.2, .75, .25, 1);
+}
+
+.resenha-tools {
+  border-bottom-color: rgba(255, 255, 255, .11);
+}
+
+.resenha-tools .resenha-preferences-button {
+  border-color: rgba(169, 214, 234, .28);
+  background: rgba(169, 214, 234, .08);
+}
+
+.resenha-tools button, .resenha-modal button {
+  transition: background-color var(--resenha-motion-fast) ease,
+    border-color var(--resenha-motion-fast) ease,
+    color var(--resenha-motion-fast) ease,
+    transform var(--resenha-motion-fast) var(--resenha-ease);
+}
+
+dialog.resenha-modal[open] {
+  animation: resenha-dialog-in var(--resenha-motion-normal) var(--resenha-ease) both;
+}
+
+@keyframes resenha-dialog-in {
+  from { opacity: 0; transform: translateY(6px) scale(.99); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.resenha-preferences > h2 {
+  font-size: 22px;
+  letter-spacing: -.025em;
+}
+
+.resenha-pref-tabs {
+  border-bottom: 1px solid var(--resenha-line);
+  padding-bottom: 12px;
+}
+
+.resenha-pref-content > label {
+  justify-content: space-between;
+}
+
+.resenha-preferences .resenha-wp-preview {
+  height: clamp(110px, 22vh, 220px);
+}
+
+.resenha-sk-list {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(169, 214, 234, .35) transparent;
+}
+
+.resenha-sk-item:focus-within {
+  border-color: var(--resenha-accent-2);
+}
+
+html[data-resenha-palette="aurora"] { --resenha-glass-solid: rgba(12, 30, 28, .96); }
+html[data-resenha-palette="nebula"] { --resenha-glass-solid: rgba(28, 20, 40, .96); }
+html[data-resenha-palette="grid"] { --resenha-glass-solid: rgba(16, 28, 43, .96); }
+html[data-resenha-palette="mono"] { --resenha-glass-solid: rgba(24, 24, 24, .96); }
+
+/* ---------- Seletor de esforco (barra) e visibilidade dos controles do compositor ----------
+   O seletor de agente (persona) e o de variante/esforco nativos ficam visiveis: nenhuma
+   regra do overlay esconde botoes de composer-controls. */
+/* ---------- Rede: o botao Rede vive na barrinha do compositor; este root e so o
+   ponto de montagem (tamanho zero) e o painel de metodos abre em posicao fixa acima do
+   botao, fora do overflow do composer. ---------- */
+.resenha-net {
+  position: fixed; left: 0; top: 0; width: 0; height: 0; z-index: 2147482000;
+  font-family: ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  -webkit-app-region: no-drag;
+}
+.resenha-tools .resenha-net-pill {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 5px 9px; box-shadow: none; font-size: 11px;
+}
+.resenha-tools .resenha-net-pill .resenha-net-label { line-height: 1; }
+.resenha-net-pill {
+  display: inline-flex; align-items: center; gap: 7px;
+  color: var(--resenha-ink);
+  background: var(--resenha-glass-solid);
+  border: 1px solid var(--resenha-line-strong);
+  border-radius: 999px;
+  padding: 7px 13px;
+  font: 600 11.5px/1.3 ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  letter-spacing: .02em;
+  cursor: pointer;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .10);
+  transition: transform var(--resenha-motion-fast) var(--resenha-ease), border-color var(--resenha-motion-fast) ease, background-color var(--resenha-motion-fast) ease;
+}
+.resenha-net-pill:hover { border-color: var(--resenha-accent-2); }
+.resenha-net-pill:active { transform: translateY(1px); }
+.resenha-net-pill:focus-visible { outline: 2px solid rgba(230, 238, 248, .65); outline-offset: 2px; }
+.resenha-net-state { color: var(--resenha-accent-2); font-family: ui-monospace, Consolas, monospace; font-size: 10px; letter-spacing: .06em; }
+.resenha-net-panel {
+  position: fixed;
+  z-index: 2147482001;
+  width: min(340px, 92vw);
+  max-height: min(72vh, 620px); overflow-y: auto;
+  color: var(--resenha-ink);
+  background: var(--resenha-glass-solid);
+  border: 1px solid var(--resenha-line-strong);
+  border-radius: 16px;
+  padding: 14px 16px;
+  box-shadow: var(--resenha-shadow), inset 0 1px 0 rgba(255, 255, 255, .10);
+  animation: resenha-net-in var(--resenha-motion-normal) var(--resenha-ease) both;
+  scrollbar-width: thin; scrollbar-color: rgba(169, 214, 234, .35) transparent;
+}
+@keyframes resenha-net-in {
+  from { opacity: 0; transform: translateY(6px) scale(.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.resenha-net-panel[hidden] { display: none !important; }
+.resenha-net-title { font: 650 13px/1.3 ui-sans-serif, system-ui, "Segoe UI", sans-serif; color: #ffffff; margin-bottom: 8px; }
+.resenha-net-panel label { display: flex; align-items: center; gap: 8px; font: 550 12px/1.5 ui-sans-serif, system-ui, "Segoe UI", sans-serif; color: var(--resenha-ink); margin: 7px 0; cursor: pointer; }
+.resenha-net-panel input[type="radio"] { accent-color: #dbe6f2; width: 14px; height: 14px; margin: 0; flex: none; }
+.resenha-net-panel input[type="text"] {
+  flex: 1 1 auto; min-width: 0; box-sizing: border-box;
+  padding: 7px 10px; border: 1px solid var(--resenha-line); border-radius: 9px;
+  background: rgba(7, 9, 13, .62); color: var(--resenha-ink);
+  font: 12px ui-monospace, Consolas, monospace;
+}
+.resenha-net-panel input[type="text"]:focus { outline: 2px solid rgba(255, 255, 255, .35); }
+/* Campos longos (proxy/comandos) empilham o rotulo em cima para o input ocupar a largura toda do painel. */
+.resenha-net-custom label { flex-direction: column; align-items: stretch; gap: 5px; }
+.resenha-net-custom input[type="text"] { width: 100%; flex: none; }
+.resenha-net-desc { color: var(--resenha-muted); font: 11.5px/1.55 ui-sans-serif, system-ui, "Segoe UI", sans-serif; margin: 4px 0 10px; }
+.resenha-net-status { color: var(--resenha-muted); font: 11px/1.5 ui-monospace, Consolas, monospace; margin: 8px 0 2px; overflow-wrap: anywhere; }
+.resenha-net-status[data-state="on"] { color: var(--resenha-ok); }
+.resenha-net-tor-state { color: var(--resenha-faint); font: 10.5px/1.5 ui-monospace, Consolas, monospace; margin: 8px 0 4px; overflow-wrap: anywhere; }
+.resenha-net-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 6px; }
+.resenha-net-downloads { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 2px; }
+.resenha-net-hint { color: var(--resenha-faint); font: 10.5px/1.5 ui-sans-serif, system-ui, "Segoe UI", sans-serif; margin: 12px 0 2px; }
+.resenha-net-panel button {
+  color: var(--resenha-ink);
+  background: var(--resenha-glass-btn);
+  border: 1px solid var(--resenha-line);
+  border-radius: 9px;
+  padding: 6px 10px;
+  font: 550 11px/1.35 ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  white-space: nowrap; cursor: pointer;
+  transition: background-color var(--resenha-motion-fast) ease, border-color var(--resenha-motion-fast) ease, transform var(--resenha-motion-fast) var(--resenha-ease);
+}
+.resenha-net-panel button:hover { background: var(--resenha-glass-btn-hover); border-color: var(--resenha-line-strong); }
+.resenha-net-panel button:active { transform: translateY(1px); }
+.resenha-net-panel button:disabled { opacity: .55; cursor: wait; }
+.resenha-net-panel button:focus-visible { outline: 2px solid rgba(230, 238, 248, .65); outline-offset: 2px; }
+.resenha-net-panel .resenha-autowarp[aria-pressed="true"] {
+  border-color: rgba(240, 198, 140, .65); color: var(--resenha-warn); background: rgba(240, 198, 140, .10);
+}
+.resenha-net-panel .resenha-autowarp[data-busy="1"] { animation: resenha-autowarp-pulse 1s ease-in-out infinite; }
+@media (max-width: 560px) {
+  .resenha-net-panel { width: min(340px, 94vw); }
+  .resenha-tools .resenha-effort-label { font-size: 10px; }
+}
+/* Sobras da tela inicial do OpenCode original: a dica de provedores nao faz parte do Resenha. */
+[data-component="new-session-tip"] { display: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .resenha-net-panel, .resenha-net-pill, .resenha-net-panel button { animation: none !important; transition: none !important; }
+}
+
+/* ---------- Sem blur em nenhuma camada (tirado o desfoque que cobria o fundo) ---------- */
+.settings, .settings-panel, dialog, [data-component^="settings"], [data-component="dialog-stack"] {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+/* Sem quadrado nenhum sobre o papel de parede: superficies das telas nativas transparentes. */
+.settings-screen, .settings, .settings-panel, [data-component="settings-list"], [data-component^="settings"] {
+  background: transparent !important;
+  box-shadow: none !important;
+  border-color: transparent !important;
+}
+.settings-screen, .settings-panel { border: 0 !important; border-radius: 0 !important; outline: none !important; }
+.settings-panel, .settings-panel * { text-shadow: 0 1px 10px rgba(0, 0, 0, .85); }
+.resenha-net-panel { background: #0c1017 !important; }
+.resenha-net-desc, .resenha-net-detected { color: var(--resenha-muted); font: 11.5px/1.55 ui-sans-serif, system-ui, "Segoe UI", sans-serif; margin: 4px 0 10px; }
+.resenha-net-detected { color: var(--resenha-accent-2); margin-top: 0; min-height: 1.2em; }
+
+/* ---------- Secao Resenha dentro das Configuracoes nativas (aba Preferencias) ---------- */
+.resenha-settings-section { margin-top: 32px; gap: 16px; }
+.resenha-settings-section [data-component="settings-list"] {
+  background: rgba(13, 13, 14, .72) !important;
+  box-shadow: inset 0 0 0 .5px rgba(255, 255, 255, .10) !important;
+  border-radius: 8px !important;
+  padding-inline: 20px !important;
+}
+.resenha-settings-section [data-slot="settings-row-title"] { color: #ffffff; }
+.resenha-settings-section [data-slot="settings-row-description"] { color: var(--v2-text-text-muted, var(--resenha-muted)); }
+.resenha-settings-section .resenha-visually-hidden {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+.resenha-settings-status { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.resenha-settings-status .resenha-update-status {
+  margin: 0; min-height: 1.3em; color: var(--resenha-muted);
+  font: 12px/1.55 ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+}
+.resenha-settings-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.resenha-settings-section button,
+.resenha-settings-section .resenha-native-select {
+  color: var(--resenha-ink);
+  background: rgba(255, 255, 255, .06);
+  border: 1px solid rgba(255, 255, 255, .16);
+  border-radius: 8px;
+  padding: 6px 12px;
+  font: 550 12px/1.35 ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color .15s ease, border-color .15s ease, transform .1s ease;
+}
+.resenha-settings-section button:hover,
+.resenha-settings-section .resenha-native-select:hover {
+  background: rgba(255, 255, 255, .12);
+  border-color: rgba(255, 255, 255, .32);
+}
+.resenha-settings-section button:active { transform: translateY(1px); }
+.resenha-settings-section button:disabled { opacity: .55; cursor: wait; }
+.resenha-settings-section button:focus-visible,
+.resenha-settings-section .resenha-native-select:focus-visible {
+  outline: 2px solid rgba(230, 238, 248, .65); outline-offset: 2px;
+}
+.resenha-settings-section .resenha-native-select option { background: #101014; color: var(--resenha-ink); }
+.resenha-settings-section .resenha-native-range-wrap { display: flex; align-items: center; gap: 10px; flex: none; }
+.resenha-settings-section .resenha-native-range { width: 160px; accent-color: #dbe6f2; cursor: pointer; }
+.resenha-settings-section .resenha-native-range-out {
+  font: 600 11px/1 ui-monospace, Consolas, monospace;
+  color: var(--resenha-accent-2); min-width: 38px; text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.resenha-settings-section [data-component="switch"] { cursor: pointer; }
+
+/* Som do clique personalizado */
+.resenha-sound-status { display: flex; align-items: center; gap: 8px; margin-top: 2px; }
+.resenha-sound-name { font: 600 11.5px/1.3 ui-monospace, Consolas, monospace; color: var(--resenha-accent-2, #dbe6f2); }
+.resenha-sound-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+
+/* Extensoes: botao de pasta no cabecalho + biblioteca de habilidades do Resenha */
+.resenha-ext-folder,
+.resenha-ext-folder-btn,
+.resenha-ext-row-btn,
+.resenha-ext-more {
+  color: var(--resenha-ink, #f5f5f7);
+  background: rgba(255, 255, 255, .06);
+  border: 1px solid rgba(255, 255, 255, .16);
+  border-radius: 8px;
+  padding: 6px 12px;
+  font: 550 12px/1.35 ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color .15s ease, border-color .15s ease, transform .1s ease;
+}
+.resenha-ext-folder:hover,
+.resenha-ext-folder-btn:hover,
+.resenha-ext-row-btn:hover,
+.resenha-ext-more:hover {
+  background: rgba(255, 255, 255, .12);
+  border-color: rgba(255, 255, 255, .32);
+}
+.resenha-ext-folder:active,
+.resenha-ext-folder-btn:active,
+.resenha-ext-row-btn:active,
+.resenha-ext-more:active { transform: translateY(1px); }
+.resenha-ext-folder:disabled,
+.resenha-ext-folder-btn:disabled,
+.resenha-ext-row-btn:disabled,
+.resenha-ext-more:disabled { opacity: .55; cursor: wait; }
+.resenha-ext-folder:focus-visible,
+.resenha-ext-folder-btn:focus-visible,
+.resenha-ext-row-btn:focus-visible,
+.resenha-ext-more:focus-visible { outline: 2px solid rgba(230, 238, 248, .65); outline-offset: 2px; }
+.resenha-ext-folder[hidden] { display: none !important; }
+.resenha-ext-skills { display: flex; flex-direction: column; gap: 12px; margin-top: 10px; }
+.resenha-ext-skills-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.resenha-ext-skills-head .settings-extension-heading { color: var(--text-strong, #f5f5f7); }
+.resenha-ext-skills-count { color: var(--v2-text-text-muted, var(--resenha-muted, #8f8f99)); white-space: nowrap; font: 500 12px/1.3 ui-sans-serif, system-ui, sans-serif; }
+.resenha-ext-skills-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.resenha-ext-search { flex: 1 1 220px; min-width: 160px; }
+.resenha-ext-search input {
+  width: 100%;
+  box-sizing: border-box;
+  height: 32px;
+  padding: 0 12px;
+  color: var(--resenha-ink, #f5f5f7);
+  background: rgba(255, 255, 255, .045);
+  border: 1px solid rgba(255, 255, 255, .12);
+  border-radius: 9px;
+  font: 500 12.5px/1.3 ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  outline: none;
+}
+.resenha-ext-search input::placeholder { color: rgba(255, 255, 255, .38); }
+.resenha-ext-search input:focus { border-color: rgba(255, 255, 255, .34); background: rgba(255, 255, 255, .07); }
+.resenha-ext-skills [data-component="settings-list"] { padding-inline: 14px; }
+.resenha-ext-skill-row { gap: 12px; }
+.resenha-ext-skill-icon { display: inline-flex; color: var(--v2-icon-icon-muted, #8f8f99); flex: none; }
+.resenha-ext-row-actions { align-items: center; gap: 6px; }
+.resenha-ext-source { color: var(--resenha-muted, #8f8f99); font: 500 10.5px/1 ui-sans-serif, system-ui, sans-serif; letter-spacing: .04em; text-transform: uppercase; margin-right: 2px; }
+.resenha-ext-row-btn { padding: 4px 9px; border-radius: 7px; font-size: 11px; }
+.resenha-ext-empty { padding: 14px 4px; color: var(--resenha-muted, #8f8f99); font: 500 12px/1.4 ui-sans-serif, system-ui, sans-serif; }
+.resenha-ext-skills-foot { display: flex; justify-content: center; }
+.resenha-ext-more[hidden] { display: none !important; }
+
+/* Menu do hamburguer: itens proprios e separador */
+.resenha-menu-sep { height: 1px; margin: 4px 8px; background: rgba(255, 255, 255, .10); }
+[data-component="menu-v2-content"].desktop-app-menu [data-component="menu-v2-item"][data-resenha-menu-item] { cursor: pointer; }
+[data-component="menu-v2-content"].desktop-app-menu [data-component="menu-v2-item"][data-resenha-menu-item][hidden] { display: none !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  dialog.resenha-modal[open], .resenha-tools button, .resenha-modal button,
+  .resenha-mic, .resenha-mic svg, .resenha-wordmark, #resenha-wallpaper {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* ---------- Temas com efeito global ---------- */
+html[data-resenha-palette="tropa"] { --resenha-accent-2: #a9d6ea; --resenha-wallpaper-filter: none; }
+html[data-resenha-palette="aurora"] { --resenha-accent-2: #8ee3cd; --resenha-wallpaper-filter: saturate(1.15); }
+html[data-resenha-palette="nebula"] { --resenha-accent-2: #c6a4ff; --resenha-wallpaper-filter: saturate(1.25) hue-rotate(12deg); }
+html[data-resenha-palette="grid"] { --resenha-accent-2: #8ecbff; --resenha-wallpaper-filter: saturate(1.05); }
+html[data-resenha-palette="mono"] { --resenha-accent-2: #d2d2d2; --resenha-wallpaper-filter: saturate(0) contrast(1.05); }
+#resenha-wallpaper { filter: blur(var(--resenha-wallpaper-blur)) var(--resenha-wallpaper-filter, none); }
+html[data-resenha-palette="aurora"] #resenha-shade { background: linear-gradient(180deg, rgba(10, 60, 52, .34), rgba(7, 10, 15, .18) 45%, rgba(8, 34, 30, .36)); }
+html[data-resenha-palette="nebula"] #resenha-shade { background: linear-gradient(180deg, rgba(52, 30, 92, .36), rgba(7, 10, 15, .18) 45%, rgba(30, 18, 58, .38)); }
+html[data-resenha-palette="grid"] #resenha-shade { background: linear-gradient(180deg, rgba(14, 44, 78, .36), rgba(7, 10, 15, .18) 45%, rgba(10, 28, 52, .38)); }
+html[data-resenha-palette="mono"] #resenha-shade { background: linear-gradient(180deg, rgba(0, 0, 0, .34), rgba(7, 10, 15, .20) 45%, rgba(0, 0, 0, .38)); }
+form[data-component="composer"]:focus-within { border-color: var(--resenha-accent-2) !important; }
+::selection { background: var(--resenha-accent-2); color: #0a0e14; }
+.resenha-wordmark-name { text-shadow: 0 4px 28px rgba(0, 0, 0, .55), 0 0 30px var(--resenha-accent-2); }
+
+/* ---------- Tema global: paleta remapeia os tokens nativos do app inteiro ----------
+   resenha-tokens.css fixa a paleta "tropa" com !important em :root[data-theme="oc-2"].
+   html:root[data-resenha-palette=...] tem especificidade (0,2,1) > (0,2,0) e vem depois
+   no cascade, entao vence o !important dos tokens sem precisar de outro arquivo. */
+html:root[data-resenha-palette="aurora"] {
+  --v2-background-bg-base: rgba(8, 20, 18, 0.44) !important;
+  --v2-background-bg-deep: rgba(5, 14, 12, 0.40) !important;
+  --v2-background-bg-layer-01: rgba(13, 28, 26, 0.48) !important;
+  --v2-background-bg-layer-02: rgba(18, 37, 34, 0.56) !important;
+  --v2-background-bg-layer-03: rgba(25, 48, 44, 0.62) !important;
+  --v2-background-bg-layer-04: rgba(34, 62, 57, 0.68) !important;
+  --v2-background-bg-accent: #1f6f60 !important;
+  --background-base: rgba(8, 20, 18, 0.44) !important;
+  --background-weak: rgba(13, 28, 26, 0.48) !important;
+  --background-strong: rgba(8, 20, 18, 0.50) !important;
+  --background-stronger: rgba(13, 28, 26, 0.46) !important;
+  --base: rgba(13, 28, 26, 0.48) !important;
+  --base2: rgba(13, 28, 26, 0.48) !important;
+  --base3: rgba(18, 37, 34, 0.56) !important;
+  --surface-base: rgba(13, 28, 26, 0.46) !important;
+  --surface-base-hover: rgba(24, 44, 40, 0.58) !important;
+  --surface-base-active: rgba(30, 54, 49, 0.64) !important;
+  --surface-inset-base: rgba(9, 20, 18, 0.46) !important;
+  --surface-inset-base-hover: rgba(16, 32, 29, 0.54) !important;
+  --surface-inset-strong: rgba(5, 13, 11, 0.44) !important;
+  --surface-inset-strong-hover: rgba(5, 13, 11, 0.52) !important;
+  --surface-raised-base: rgba(16, 33, 30, 0.54) !important;
+  --surface-raised-base-hover: rgba(24, 44, 40, 0.62) !important;
+  --surface-raised-base-active: rgba(32, 56, 51, 0.66) !important;
+  --surface-float-base: rgba(11, 24, 22, 0.68) !important;
+  --surface-float-base-hover: rgba(19, 36, 33, 0.74) !important;
+  --surface-raised-strong: rgba(34, 62, 57, 0.68) !important;
+  --surface-raised-strong-hover: rgba(48, 82, 76, 0.76) !important;
+  --surface-raised-stronger: rgba(44, 76, 70, 0.72) !important;
+  --surface-raised-stronger-non-alpha: rgba(18, 37, 34, 0.56) !important;
+  --input-base: rgba(7, 16, 14, 0.56) !important;
+  --input-hover: rgba(12, 26, 23, 0.62) !important;
+  --input-focus: rgba(142, 227, 205, 0.22) !important;
+  --input-active: rgba(142, 227, 205, 0.24) !important;
+  --input-selected: rgba(142, 227, 205, 0.28) !important;
+  --v2-text-text-base: #ebf7f4 !important;
+  --text-base: #ebf7f4 !important;
+  --text-strong: #ebf7f4 !important;
+  --v2-text-text-muted: #b3c9c4 !important;
+  --v2-text-text-faint: #8ba39e !important;
+  --v2-text-text-accent: #9fe9d6 !important;
+  --v2-text-text-accent-hover: #c4f5e9 !important;
+  --v2-text-text-code-accent: #9fe9d6 !important;
+  --text-interactive-base: #9fe9d6 !important;
+  --icon-interactive-base: #9fe9d6 !important;
+  --v2-icon-icon-accent: #9fe9d6 !important;
+  --v2-icon-icon-accent-hover: #c4f5e9 !important;
+  --v2-border-border-focus: #8ee3cd !important;
+  --v2-border-border-muted: rgba(142, 227, 205, 0.22) !important;
+  --border-focus: rgba(142, 227, 205, 0.60) !important;
+  --border-interactive-base: rgba(142, 227, 205, 0.45) !important;
+  --border-interactive-hover: rgba(159, 233, 214, 0.70) !important;
+  --border-interactive-active: rgba(196, 245, 233, 0.85) !important;
+  --border-interactive-selected: rgba(196, 245, 233, 0.85) !important;
+  --border-interactive-focus: rgba(159, 233, 214, 0.75) !important;
+  --surface-brand-base: rgba(142, 227, 205, 0.22) !important;
+  --surface-brand-hover: rgba(142, 227, 205, 0.32) !important;
+  --surface-info-base: rgba(88, 170, 152, 0.35) !important;
+  --surface-info-weak: rgba(88, 170, 152, 0.18) !important;
+  --surface-info-strong: #cdeee5 !important;
+}
+html:root[data-resenha-palette="nebula"] {
+  --v2-background-bg-base: rgba(16, 11, 26, 0.44) !important;
+  --v2-background-bg-deep: rgba(11, 7, 18, 0.40) !important;
+  --v2-background-bg-layer-01: rgba(24, 16, 37, 0.48) !important;
+  --v2-background-bg-layer-02: rgba(33, 22, 49, 0.56) !important;
+  --v2-background-bg-layer-03: rgba(43, 29, 63, 0.62) !important;
+  --v2-background-bg-layer-04: rgba(56, 38, 81, 0.68) !important;
+  --v2-background-bg-accent: #4c2f86 !important;
+  --background-base: rgba(16, 11, 26, 0.44) !important;
+  --background-weak: rgba(24, 16, 37, 0.48) !important;
+  --background-strong: rgba(16, 11, 26, 0.50) !important;
+  --background-stronger: rgba(24, 16, 37, 0.46) !important;
+  --base: rgba(24, 16, 37, 0.48) !important;
+  --base2: rgba(24, 16, 37, 0.48) !important;
+  --base3: rgba(33, 22, 49, 0.56) !important;
+  --surface-base: rgba(24, 16, 37, 0.46) !important;
+  --surface-base-hover: rgba(40, 28, 58, 0.58) !important;
+  --surface-base-active: rgba(50, 35, 72, 0.64) !important;
+  --surface-inset-base: rgba(14, 9, 23, 0.46) !important;
+  --surface-inset-base-hover: rgba(24, 16, 37, 0.54) !important;
+  --surface-inset-strong: rgba(9, 6, 15, 0.44) !important;
+  --surface-inset-strong-hover: rgba(9, 6, 15, 0.52) !important;
+  --surface-raised-base: rgba(28, 19, 42, 0.54) !important;
+  --surface-raised-base-hover: rgba(40, 28, 58, 0.62) !important;
+  --surface-raised-base-active: rgba(52, 37, 74, 0.66) !important;
+  --surface-float-base: rgba(19, 12, 30, 0.68) !important;
+  --surface-float-base-hover: rgba(30, 20, 46, 0.74) !important;
+  --surface-raised-strong: rgba(56, 38, 81, 0.68) !important;
+  --surface-raised-strong-hover: rgba(76, 52, 108, 0.76) !important;
+  --surface-raised-stronger: rgba(68, 47, 97, 0.72) !important;
+  --surface-raised-stronger-non-alpha: rgba(33, 22, 49, 0.56) !important;
+  --input-base: rgba(12, 8, 20, 0.56) !important;
+  --input-hover: rgba(22, 14, 34, 0.62) !important;
+  --input-focus: rgba(198, 164, 255, 0.22) !important;
+  --input-active: rgba(198, 164, 255, 0.24) !important;
+  --input-selected: rgba(198, 164, 255, 0.28) !important;
+  --v2-text-text-base: #f1edfa !important;
+  --text-base: #f1edfa !important;
+  --text-strong: #f1edfa !important;
+  --v2-text-text-muted: #bdb4cc !important;
+  --v2-text-text-faint: #958ca8 !important;
+  --v2-text-text-accent: #d3b8ff !important;
+  --v2-text-text-accent-hover: #e8d9ff !important;
+  --v2-text-text-code-accent: #d3b8ff !important;
+  --text-interactive-base: #d3b8ff !important;
+  --icon-interactive-base: #d3b8ff !important;
+  --v2-icon-icon-accent: #d3b8ff !important;
+  --v2-icon-icon-accent-hover: #e8d9ff !important;
+  --v2-border-border-focus: #c6a4ff !important;
+  --v2-border-border-muted: rgba(198, 164, 255, 0.22) !important;
+  --border-focus: rgba(198, 164, 255, 0.60) !important;
+  --border-interactive-base: rgba(198, 164, 255, 0.45) !important;
+  --border-interactive-hover: rgba(211, 184, 255, 0.70) !important;
+  --border-interactive-active: rgba(232, 217, 255, 0.85) !important;
+  --border-interactive-selected: rgba(232, 217, 255, 0.85) !important;
+  --border-interactive-focus: rgba(211, 184, 255, 0.75) !important;
+  --surface-brand-base: rgba(198, 164, 255, 0.22) !important;
+  --surface-brand-hover: rgba(198, 164, 255, 0.32) !important;
+  --surface-info-base: rgba(146, 116, 196, 0.35) !important;
+  --surface-info-weak: rgba(146, 116, 196, 0.18) !important;
+  --surface-info-strong: #e2d6f5 !important;
+}
+html:root[data-resenha-palette="grid"] {
+  --v2-background-bg-base: rgba(8, 14, 24, 0.44) !important;
+  --v2-background-bg-deep: rgba(5, 10, 17, 0.40) !important;
+  --v2-background-bg-layer-01: rgba(13, 23, 37, 0.48) !important;
+  --v2-background-bg-layer-02: rgba(18, 32, 50, 0.56) !important;
+  --v2-background-bg-layer-03: rgba(25, 43, 66, 0.62) !important;
+  --v2-background-bg-layer-04: rgba(33, 56, 84, 0.68) !important;
+  --v2-background-bg-accent: #1d4f85 !important;
+  --background-base: rgba(8, 14, 24, 0.44) !important;
+  --background-weak: rgba(13, 23, 37, 0.48) !important;
+  --background-strong: rgba(8, 14, 24, 0.50) !important;
+  --background-stronger: rgba(13, 23, 37, 0.46) !important;
+  --base: rgba(13, 23, 37, 0.48) !important;
+  --base2: rgba(13, 23, 37, 0.48) !important;
+  --base3: rgba(18, 32, 50, 0.56) !important;
+  --surface-base: rgba(13, 23, 37, 0.46) !important;
+  --surface-base-hover: rgba(24, 40, 60, 0.58) !important;
+  --surface-base-active: rgba(31, 51, 75, 0.64) !important;
+  --surface-inset-base: rgba(9, 16, 27, 0.46) !important;
+  --surface-inset-base-hover: rgba(16, 27, 43, 0.54) !important;
+  --surface-inset-strong: rgba(5, 10, 17, 0.44) !important;
+  --surface-inset-strong-hover: rgba(5, 10, 17, 0.52) !important;
+  --surface-raised-base: rgba(16, 27, 43, 0.54) !important;
+  --surface-raised-base-hover: rgba(24, 40, 60, 0.62) !important;
+  --surface-raised-base-active: rgba(32, 53, 78, 0.66) !important;
+  --surface-float-base: rgba(11, 19, 32, 0.68) !important;
+  --surface-float-base-hover: rgba(19, 32, 50, 0.74) !important;
+  --surface-raised-strong: rgba(33, 56, 84, 0.68) !important;
+  --surface-raised-strong-hover: rgba(48, 78, 112, 0.76) !important;
+  --surface-raised-stronger: rgba(43, 70, 100, 0.72) !important;
+  --surface-raised-stronger-non-alpha: rgba(18, 32, 50, 0.56) !important;
+  --input-base: rgba(7, 13, 23, 0.56) !important;
+  --input-hover: rgba(13, 24, 38, 0.62) !important;
+  --input-focus: rgba(142, 203, 255, 0.22) !important;
+  --input-active: rgba(142, 203, 255, 0.24) !important;
+  --input-selected: rgba(142, 203, 255, 0.28) !important;
+  --v2-text-text-base: #eaf3fd !important;
+  --text-base: #eaf3fd !important;
+  --text-strong: #eaf3fd !important;
+  --v2-text-text-muted: #b1c3d6 !important;
+  --v2-text-text-faint: #8a9bb0 !important;
+  --v2-text-text-accent: #a5d7ff !important;
+  --v2-text-text-accent-hover: #cde9ff !important;
+  --v2-text-text-code-accent: #a5d7ff !important;
+  --text-interactive-base: #a5d7ff !important;
+  --icon-interactive-base: #a5d7ff !important;
+  --v2-icon-icon-accent: #a5d7ff !important;
+  --v2-icon-icon-accent-hover: #cde9ff !important;
+  --v2-border-border-focus: #8ecbff !important;
+  --v2-border-border-muted: rgba(142, 203, 255, 0.22) !important;
+  --border-focus: rgba(142, 203, 255, 0.60) !important;
+  --border-interactive-base: rgba(142, 203, 255, 0.45) !important;
+  --border-interactive-hover: rgba(165, 215, 255, 0.70) !important;
+  --border-interactive-active: rgba(205, 233, 255, 0.85) !important;
+  --border-interactive-selected: rgba(205, 233, 255, 0.85) !important;
+  --border-interactive-focus: rgba(165, 215, 255, 0.75) !important;
+  --surface-brand-base: rgba(142, 203, 255, 0.22) !important;
+  --surface-brand-hover: rgba(142, 203, 255, 0.32) !important;
+  --surface-info-base: rgba(94, 146, 196, 0.35) !important;
+  --surface-info-weak: rgba(94, 146, 196, 0.18) !important;
+  --surface-info-strong: #d6e8fa !important;
+}
+html:root[data-resenha-palette="mono"] {
+  --v2-background-bg-base: rgba(16, 16, 17, 0.46) !important;
+  --v2-background-bg-deep: rgba(10, 10, 11, 0.42) !important;
+  --v2-background-bg-layer-01: rgba(24, 24, 25, 0.50) !important;
+  --v2-background-bg-layer-02: rgba(32, 32, 33, 0.58) !important;
+  --v2-background-bg-layer-03: rgba(42, 42, 44, 0.64) !important;
+  --v2-background-bg-layer-04: rgba(54, 54, 56, 0.70) !important;
+  --v2-background-bg-accent: #4a4a4c !important;
+  --background-base: rgba(16, 16, 17, 0.46) !important;
+  --background-weak: rgba(24, 24, 25, 0.50) !important;
+  --background-strong: rgba(16, 16, 17, 0.52) !important;
+  --background-stronger: rgba(24, 24, 25, 0.48) !important;
+  --base: rgba(24, 24, 25, 0.50) !important;
+  --base2: rgba(24, 24, 25, 0.50) !important;
+  --base3: rgba(32, 32, 33, 0.58) !important;
+  --surface-base: rgba(24, 24, 25, 0.48) !important;
+  --surface-base-hover: rgba(40, 40, 42, 0.60) !important;
+  --surface-base-active: rgba(50, 50, 52, 0.66) !important;
+  --surface-inset-base: rgba(14, 14, 15, 0.48) !important;
+  --surface-inset-base-hover: rgba(24, 24, 25, 0.56) !important;
+  --surface-inset-strong: rgba(9, 9, 10, 0.46) !important;
+  --surface-inset-strong-hover: rgba(9, 9, 10, 0.54) !important;
+  --surface-raised-base: rgba(28, 28, 29, 0.56) !important;
+  --surface-raised-base-hover: rgba(40, 40, 42, 0.64) !important;
+  --surface-raised-base-active: rgba(52, 52, 54, 0.68) !important;
+  --surface-float-base: rgba(19, 19, 20, 0.70) !important;
+  --surface-float-base-hover: rgba(30, 30, 31, 0.76) !important;
+  --surface-raised-strong: rgba(54, 54, 56, 0.70) !important;
+  --surface-raised-strong-hover: rgba(74, 74, 76, 0.78) !important;
+  --surface-raised-stronger: rgba(66, 66, 68, 0.74) !important;
+  --surface-raised-stronger-non-alpha: rgba(32, 32, 33, 0.58) !important;
+  --input-base: rgba(12, 12, 13, 0.58) !important;
+  --input-hover: rgba(22, 22, 23, 0.64) !important;
+  --input-focus: rgba(210, 210, 210, 0.22) !important;
+  --input-active: rgba(210, 210, 210, 0.24) !important;
+  --input-selected: rgba(210, 210, 210, 0.28) !important;
+  --v2-text-text-base: #f2f2f2 !important;
+  --text-base: #f2f2f2 !important;
+  --text-strong: #f2f2f2 !important;
+  --v2-text-text-muted: #b5b5b5 !important;
+  --v2-text-text-faint: #8f8f8f !important;
+  --v2-text-text-accent: #e0e0e0 !important;
+  --v2-text-text-accent-hover: #f4f4f4 !important;
+  --v2-text-text-code-accent: #e0e0e0 !important;
+  --text-interactive-base: #e0e0e0 !important;
+  --icon-interactive-base: #e0e0e0 !important;
+  --v2-icon-icon-accent: #e0e0e0 !important;
+  --v2-icon-icon-accent-hover: #f4f4f4 !important;
+  --v2-border-border-focus: #d2d2d2 !important;
+  --v2-border-border-muted: rgba(210, 210, 210, 0.20) !important;
+  --border-focus: rgba(210, 210, 210, 0.55) !important;
+  --border-interactive-base: rgba(210, 210, 210, 0.40) !important;
+  --border-interactive-hover: rgba(232, 232, 232, 0.65) !important;
+  --border-interactive-active: rgba(248, 248, 248, 0.82) !important;
+  --border-interactive-selected: rgba(248, 248, 248, 0.82) !important;
+  --border-interactive-focus: rgba(232, 232, 232, 0.72) !important;
+  --surface-brand-base: rgba(210, 210, 210, 0.20) !important;
+  --surface-brand-hover: rgba(210, 210, 210, 0.30) !important;
+  --surface-info-base: rgba(140, 140, 140, 0.35) !important;
+  --surface-info-weak: rgba(140, 140, 140, 0.18) !important;
+  --surface-info-strong: #dcdcdc !important;
+}
+
+
+/* resenha-net-fix-v213 */
+/* Quadrado/camada cinza das telas de configuracao: deixa o wallpaper aparecer */
+[data-component="settings"],
+[data-component="settings"] > div,
+[data-component="settings"] [data-slot="content"],
+[data-component="settings"] [data-slot="sidebar"],
+[data-page="settings"] {
+  background: transparent !important;
+  background-color: transparent !important;
+  box-shadow: none !important;
+}
+/* mantém cards/listas legíveis sem virar um bloco sólido gigante */
+[data-component="settings"] [data-slot="card"],
+[data-component="settings"] [data-slot="item"],
+[data-component="settings"] [role="listitem"],
+[data-component="settings"] [data-component="card"] {
+  background-color: rgba(10,10,10,0.28) !important;
+}
+
+/* Tema aplicado nas variáveis reais do app (OpenCode usa tokens CSS) */
+html[data-resenha-bg="aurora"]{
+  --background-base:#07131a !important; --background-weak:#0b1d27 !important; --background-strong:#102733 !important; --background-stronger:#163447 !important;
+  --surface-base:#0b1d27 !important; --surface-raised:#102733 !important; --surface-raised-base:#102733 !important;
+  --text-base:#e8f4ff !important; --text-strong:#ffffff !important; --text-weak:#9fc2d8 !important;
+  --border-base:rgba(120,210,255,.18) !important; --border-weak-base:rgba(120,210,255,.12) !important;
+  --icon-base:#9fdcff !important; --accent-base:#6dd7ff !important;
+}
+html[data-resenha-bg="nebula"]{
+  --background-base:#120b1f !important; --background-weak:#1b1030 !important; --background-strong:#261447 !important; --background-stronger:#331d5c !important;
+  --surface-base:#1b1030 !important; --surface-raised:#261447 !important; --surface-raised-base:#261447 !important;
+  --text-base:#f3ecff !important; --text-strong:#ffffff !important; --text-weak:#c7b3ea !important;
+  --border-base:rgba(190,140,255,.18) !important; --border-weak-base:rgba(190,140,255,.12) !important;
+  --icon-base:#d7b7ff !important; --accent-base:#c084fc !important;
+}
+html[data-resenha-bg="grid"]{
+  --background-base:#050806 !important; --background-weak:#0a120d !important; --background-strong:#101a13 !important; --background-stronger:#16241a !important;
+  --surface-base:#0a120d !important; --surface-raised:#101a13 !important; --surface-raised-base:#101a13 !important;
+  --text-base:#e9ffe9 !important; --text-strong:#f4fff4 !important; --text-weak:#9fd0a7 !important;
+  --border-base:rgba(120,255,150,.16) !important; --border-weak-base:rgba(120,255,150,.10) !important;
+  --icon-base:#9ef0a8 !important; --accent-base:#67e07a !important;
+}
+html[data-resenha-bg="mono"]{
+  --background-base:#0a0a0a !important; --background-weak:#141414 !important; --background-strong:#1d1d1d !important; --background-stronger:#262626 !important;
+  --surface-base:#141414 !important; --surface-raised:#1d1d1d !important; --surface-raised-base:#1d1d1d !important;
+  --text-base:#f2f2f2 !important; --text-strong:#ffffff !important; --text-weak:#b8b8b8 !important;
+  --border-base:rgba(255,255,255,.14) !important; --border-weak-base:rgba(255,255,255,.08) !important;
+  --icon-base:#e0e0e0 !important; --accent-base:#ffffff !important;
+}
+html[data-resenha-bg="tropa"]{
+  --background-base:#07090c !important; --background-weak:#0d1014 !important; --background-strong:#14181d !important; --background-stronger:#1b2027 !important;
+  --surface-base:#0d1014 !important; --surface-raised:#14181d !important; --surface-raised-base:#14181d !important;
+  --text-base:#eceff3 !important; --text-strong:#ffffff !important; --text-weak:#a8b0ba !important;
+  --border-base:rgba(255,255,255,.10) !important; --border-weak-base:rgba(255,255,255,.06) !important;
+  --icon-base:#d9dde2 !important; --accent-base:#e6ebf0 !important;
+}

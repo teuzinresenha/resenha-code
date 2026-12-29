@@ -1,0 +1,2417 @@
+(() => {
+  const api = window.resenha;
+  if (!api) { console.error('[Resenha] API ausente no preload.'); return; }
+
+  let settings, original, toastTimer, rotating = false, wallpaperFile = null, wallpaperUrl = '';
+
+  function toast(message, duration = 7000) {
+    document.getElementById('resenha-toast')?.remove();
+    const el = document.createElement('div');
+    el.id = 'resenha-toast';
+    el.className = 'resenha-toast';
+    el.setAttribute('role', 'status');
+    el.textContent = message;
+    document.body.append(el);
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.remove(), duration);
+  }
+
+  function setWallpaperImage(dataUrl) {
+    const root = document.documentElement;
+    if (dataUrl) root.style.setProperty('--resenha-wallpaper-image', 'url("' + String(dataUrl).replace(/["\\]/g, '\\$&') + '")');
+    else root.style.removeProperty('--resenha-wallpaper-image');
+  }
+
+  function updateWallpaperButton() {
+    const mode = !settings ? 'default' : settings.wallpaper === false ? 'off' : settings.wallpaperImage ? 'custom' : 'default';
+    const name = settings?.wallpaperImage ? String(settings.wallpaperImage).split(/[\\/]/).pop() : '';
+    document.querySelectorAll('.resenha-wallpaper').forEach(b => {
+      b.dataset.active = mode;
+      b.title = mode === 'off'
+        ? 'Fundo desligado · escolher uma imagem do PC'
+        : mode === 'custom'
+          ? 'Fundo personalizado: ' + (name || 'imagem') + ' · trocar imagem'
+          : 'Fundo padrão · escolher uma imagem do PC';
+    });
+  }
+
+  // O main devolve a imagem como data URL (file:// e bloqueado no renderer). O token
+  // wallpaperFile descarta respostas de uma troca anterior que cheguem fora de ordem.
+  function applyWallpaper(file) {
+    const target = typeof file === 'string' ? file : '';
+    if (!target) {
+      wallpaperUrl = '';
+      setWallpaperImage('');
+      updateWallpaperButton();
+      return Promise.resolve(null);
+    }
+    return api.wallpaperGet().then(result => {
+      if (wallpaperFile !== target) return result;
+      if (result?.dataUrl) {
+        wallpaperUrl = result.dataUrl;
+        setWallpaperImage(result.dataUrl);
+      } else {
+        wallpaperUrl = '';
+        setWallpaperImage('');
+        if (result?.error) toast('Fundo personalizado indisponível: ' + result.error);
+      }
+      updateWallpaperButton();
+      return result;
+    }).catch(error => {
+      if (wallpaperFile !== target) return null;
+      wallpaperUrl = '';
+      setWallpaperImage('');
+      toast('Não foi possível carregar o fundo: ' + (error?.message || String(error)));
+      return null;
+    });
+  }
+
+  function apply(value) {
+    settings = value;
+    const root = document.documentElement;
+    root.style.setProperty('--resenha-wallpaper-opacity', String(Number(value.opacity) || 0.72));
+    root.style.setProperty('--resenha-wallpaper-blur', (Number(value.blur) || 0) + 'px');
+    root.dataset.resenhaCompact = String(!!value.compact);
+    root.dataset.resenhaPalette = ['tropa', 'aurora', 'nebula', 'grid', 'mono'].includes(value.background) ? value.background : 'tropa';
+    root.dataset.resenhaWallpaper = value.wallpaper === false ? 'off' : 'on';
+    const active = value.activeJailbreak || '';
+    document.querySelectorAll('.resenha-jailbreak-lib').forEach(b => {
+      b.dataset.active = active ? 'true' : 'false';
+      b.title = active ? 'Jailbreak ativo: ' + active + ' · abrir biblioteca' : 'Biblioteca de jailbreaks do projeto e colar texto';
+    });
+    syncNetPanel(value);
+    const image = typeof value.wallpaperImage === 'string' ? value.wallpaperImage : '';
+    if (image !== wallpaperFile) {
+      wallpaperFile = image;
+      applyWallpaper(image);
+    } else {
+      updateWallpaperButton();
+    }
+    refreshResenhaSettings();
+    try { window.dispatchEvent(new CustomEvent('resenha:settings', { detail: value })); } catch {}
+  }
+
+  window.addEventListener('resenha:settings-sync', event => {
+    if (event.detail && typeof event.detail === 'object') apply(event.detail);
+  });
+
+  async function refreshSettings() {
+    try { apply(await api.get()); }
+    catch (error) { console.error('[Resenha] Falha ao ler preferências:', error); }
+  }
+
+  function closeModal(dialog) {
+    try { dialog.close(); } catch {}
+    dialog.remove();
+  }
+
+  function formatDate(ms) {
+    try {
+      const d = new Date(ms);
+      const p = n => String(n).padStart(2, '0');
+      return `${p(d.getDate())}/${p(d.getMonth() + 1)} ${p(d.getHours())}:${p(d.getMinutes())}`;
+    } catch { return ''; }
+  }
+
+  function openJailbreakModal() {
+    document.querySelectorAll('.resenha-modal').forEach(closeModal);
+    const dialog = document.createElement('dialog');
+    dialog.className = 'resenha-modal resenha-jailbreak-modal';
+    dialog.innerHTML = `
+      <h2>Resenha Code · Jailbreak</h2>
+      <p>Escolha um arquivo <code>.txt</code> da pasta <code>jailbreaks</code> do projeto ou cole um jailbreak copiado da internet. O jailbreak ativo é anexado ao <code>AGENTS.md</code> e seguido nas próximas mensagens.</p>
+      <div class="resenha-jb-status" data-active="false"><span class="resenha-jb-dot"></span><span class="resenha-jb-status-text">Carregando…</span></div>
+      <p class="resenha-jb-folder" title=""></p>
+      <div class="resenha-jb-toolbar">
+        <input class="resenha-jb-search" type="search" placeholder="Filtrar arquivos da pasta…" aria-label="Filtrar arquivos de jailbreak" autocomplete="off">
+        <button type="button" class="resenha-jb-refresh" title="Reler a pasta de jailbreaks do projeto">Atualizar lista</button>
+        <button type="button" class="resenha-jb-openfolder" title="Abrir a pasta de jailbreaks no Explorador">Abrir pasta</button>
+      </div>
+      <ul class="resenha-jb-list" role="listbox" aria-label="Jailbreaks do projeto"></ul>
+      <div class="resenha-jb-editor-head">
+        <span>Texto do jailbreak</span>
+        <span class="resenha-jb-chars">0 caracteres</span>
+      </div>
+      <textarea class="resenha-jb-text" spellcheck="false" placeholder="Cole aqui o conteúdo de um .txt de jailbreak copiado da internet, ou selecione um arquivo da lista acima…"></textarea>
+      <label class="resenha-jb-name-label">Nome do arquivo na pasta do projeto
+        <input class="resenha-jb-name" type="text" maxlength="90" placeholder="meu-jailbreak.txt (opcional)" autocomplete="off" spellcheck="false">
+      </label>
+      <footer class="resenha-jb-footer">
+        <button type="button" class="resenha-jb-deactivate" disabled>Desativar</button>
+        <span class="resenha-jb-spacer"></span>
+        <button type="button" class="resenha-jb-close resenha-cancel">Fechar</button>
+        <button type="button" class="resenha-jb-save">Salvar .txt</button>
+        <button type="button" class="resenha-jb-activate resenha-primary">Ativar jailbreak</button>
+      </footer>`;
+
+    const status = dialog.querySelector('.resenha-jb-status');
+    const statusText = dialog.querySelector('.resenha-jb-status-text');
+    const folderEl = dialog.querySelector('.resenha-jb-folder');
+    const search = dialog.querySelector('.resenha-jb-search');
+    const list = dialog.querySelector('.resenha-jb-list');
+    const text = dialog.querySelector('.resenha-jb-text');
+    const nameInput = dialog.querySelector('.resenha-jb-name');
+    const chars = dialog.querySelector('.resenha-jb-chars');
+    const btnRefresh = dialog.querySelector('.resenha-jb-refresh');
+    const btnOpen = dialog.querySelector('.resenha-jb-openfolder');
+    const btnDeactivate = dialog.querySelector('.resenha-jb-deactivate');
+    const btnClose = dialog.querySelector('.resenha-jb-close');
+    const btnSave = dialog.querySelector('.resenha-jb-save');
+    const btnActivate = dialog.querySelector('.resenha-jb-activate');
+
+    let state = { projectDir: settings?.projectDir || '', folder: '', files: [], active: null };
+    let selectedName = '';
+    let busy = false;
+
+    function projectDir() { return state.projectDir || settings?.projectDir || undefined; }
+
+    function updateChars() {
+      chars.textContent = text.value.length.toLocaleString('pt-BR') + ' caracteres';
+    }
+
+    function setBusy(value) {
+      busy = value;
+      [btnRefresh, btnOpen, btnSave, btnActivate, btnDeactivate].forEach(b => { b.disabled = value; });
+      if (!value) btnDeactivate.disabled = !state.active;
+      list.querySelectorAll('button').forEach(b => { b.disabled = value; });
+    }
+
+    function updateStatus() {
+      const active = state.active?.name || '';
+      status.dataset.active = active ? 'true' : 'false';
+      statusText.textContent = active
+        ? `Ativo agora: ${active} — vale para as próximas mensagens.`
+        : 'Nenhum jailbreak ativo. O AGENTS.md base do Resenha Code continua valendo.';
+      folderEl.textContent = state.folder ? 'Pasta: ' + state.folder : '';
+      folderEl.title = state.folder || '';
+      btnDeactivate.disabled = busy || !state.active;
+      const barButton = document.querySelector('.resenha-jailbreak-lib');
+      if (barButton) {
+        barButton.dataset.active = active ? 'true' : 'false';
+        barButton.title = active ? 'Jailbreak ativo: ' + active + ' · abrir biblioteca' : 'Biblioteca de jailbreaks do projeto e colar texto';
+      }
+    }
+
+    function renderList() {
+      if (!list) return;
+      list.replaceChildren();
+      const filter = search.value.trim().toLowerCase();
+      const files = state.files.filter(f => !filter || f.name.toLowerCase().includes(filter));
+      if (!files.length) {
+        const empty = document.createElement('li');
+        empty.className = 'resenha-jb-empty';
+        empty.textContent = state.files.length ? 'Nenhum arquivo corresponde ao filtro.' : 'Nenhum .txt nesta pasta ainda. Cole um texto abaixo e salve.';
+        list.append(empty);
+        return;
+      }
+      for (const file of files) {
+        const item = document.createElement('li');
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'resenha-jb-item';
+        button.dataset.name = file.name;
+        button.setAttribute('role', 'option');
+        const isActive = state.active?.name === file.name;
+        const isSelected = selectedName === file.name;
+        button.setAttribute('aria-selected', String(isSelected));
+        if (isActive) button.dataset.active = 'true';
+        if (isSelected) button.dataset.selected = 'true';
+        const name = document.createElement('span');
+        name.className = 'resenha-jb-file-name';
+        name.textContent = file.name;
+        const meta = document.createElement('span');
+        meta.className = 'resenha-jb-file-meta';
+        meta.textContent = `${file.sizeLabel} · ${formatDate(file.modified)}` + (isActive ? ' · ATIVO' : '');
+        button.append(name, meta);
+        button.onclick = () => loadFile(file.name);
+        item.append(button);
+        list.append(item);
+      }
+    }
+
+    async function reloadState(projectState) {
+      state = projectState || await api.jailbreakState({ projectDir: projectDir() });
+      updateStatus();
+      renderList();
+    }
+
+    async function loadFile(name) {
+      if (busy) return;
+      setBusy(true);
+      try {
+        const file = await api.jailbreakRead({ projectDir: projectDir(), name });
+        selectedName = file.name;
+        text.value = file.text;
+        nameInput.value = file.name;
+        updateChars();
+        renderList();
+        text.focus();
+        text.selectionStart = 0;
+        text.selectionEnd = 0;
+        text.scrollTop = 0;
+      } catch (error) {
+        toast(error.message || String(error));
+      } finally { setBusy(false); }
+    }
+
+    search.oninput = renderList;
+    text.oninput = updateChars;
+
+    btnRefresh.onclick = async () => {
+      if (busy) return;
+      setBusy(true);
+      try { await reloadState(); toast('Lista de jailbreaks atualizada.'); }
+      catch (error) { toast(error.message || String(error)); }
+      finally { setBusy(false); }
+    };
+
+    btnOpen.onclick = async () => {
+      try {
+        const result = await api.jailbreakFolder({ projectDir: projectDir() });
+        if (!result?.opened && result?.error) toast('Não foi possível abrir a pasta: ' + result.error);
+      } catch (error) { toast(error.message || String(error)); }
+    };
+
+    btnClose.onclick = () => { closeModal(dialog); };
+
+    btnSave.onclick = async () => {
+      if (busy) return;
+      const content = text.value;
+      if (!content.trim()) return toast('Escolha um arquivo ou cole o texto do jailbreak para salvar.');
+      setBusy(true);
+      try {
+        const result = await api.jailbreakSave({ projectDir: projectDir(), name: nameInput.value.trim(), text: content });
+        nameInput.value = result.saved?.name || nameInput.value;
+        selectedName = result.saved?.name || selectedName;
+        await reloadState(result);
+        toast('Jailbreak salvo em ' + (result.saved?.name || 'jailbreaks'));
+      } catch (error) { toast(error.message || String(error)); }
+      finally { setBusy(false); }
+    };
+
+    btnActivate.onclick = async () => {
+      if (busy) return;
+      const content = text.value;
+      if (!content.trim()) return toast('Escolha um arquivo da lista ou cole o texto do jailbreak antes de ativar.');
+      setBusy(true);
+      try {
+        const result = await api.jailbreakActivate({ projectDir: projectDir(), name: nameInput.value.trim(), text: content });
+        nameInput.value = result.activated || nameInput.value;
+        selectedName = result.activated || selectedName;
+        await reloadState(result);
+        await refreshSettings();
+        toast(result.reloaded
+          ? `Jailbreak ativo: ${result.activated}. A IA segue esse texto nas próximas mensagens.`
+          : `Jailbreak ativo: ${result.activated}. O serviço recarrega as instruções na próxima chamada.`);
+      } catch (error) { toast(error.message || String(error)); }
+      finally { setBusy(false); }
+    };
+
+    btnDeactivate.onclick = async () => {
+      if (busy) return;
+      setBusy(true);
+      try {
+        const result = await api.jailbreakDeactivate({ projectDir: projectDir() });
+        await reloadState(result);
+        await refreshSettings();
+        toast(result.reloaded
+          ? 'Jailbreak desativado. O AGENTS.md base do Resenha Code voltou a valer sozinho.'
+          : 'Jailbreak desativado. O serviço recarrega as instruções na próxima chamada.');
+      } catch (error) { toast(error.message || String(error)); }
+      finally { setBusy(false); }
+    };
+
+    dialog.addEventListener('cancel', e => { e.preventDefault(); closeModal(dialog); });
+    document.body.append(dialog);
+    dialog.showModal();
+    updateChars();
+    reloadState().catch(error => {
+      statusText.textContent = 'Falha ao ler a biblioteca: ' + (error.message || String(error));
+      toast(error.message || String(error));
+    });
+  }
+
+  function normalizeText(text) {
+    return String(text || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  }
+
+  // Modal de Skills: lista as skills nativas (instalacao + usuario), filtra em memoria e
+  // abre o SKILL.md ou a pasta no editor/Explorador. Nunca monta mais de 200 itens de DOM.
+  const SKILLS_RENDER_CAP = 200;
+
+  function openSkillsModal(host) {
+    if (!host) document.querySelectorAll('.resenha-modal').forEach(closeModal);
+    const dialog = document.createElement(host ? 'section' : 'dialog');
+    dialog.className = 'resenha-modal resenha-skills-modal';
+    dialog.innerHTML = `
+      <h2>Resenha Code · Skills</h2>
+      <p>Skills nativas carregadas de <code>runtime/defaults/skills</code> e da pasta do usuário <code>~/.config/resenha/skills</code>. Filtre por nome, id ou descrição; abra o <code>SKILL.md</code> no editor padrão ou a pasta no Explorador.</p>
+      <div class="resenha-sk-toolbar">
+        <input class="resenha-sk-search" type="search" placeholder="Filtrar skills por nome, id ou descrição…" aria-label="Filtrar skills" autocomplete="off">
+        <button type="button" class="resenha-sk-open-folder" data-target="install" title="Abrir a pasta de skills da instalação">Pasta da instalação</button>
+        <button type="button" class="resenha-sk-open-folder" data-target="config" title="Abrir a pasta de skills do usuário">Pasta do usuário</button>
+        <button type="button" class="resenha-sk-refresh" title="Reler as pastas de skills">Atualizar</button>
+      </div>
+      <p class="resenha-sk-count" role="status">Carregando skills…</p>
+      <ul class="resenha-sk-list" role="list" aria-label="Skills"></ul>
+      <footer class="resenha-sk-footer">
+        <button type="button" class="resenha-sk-close resenha-cancel">Fechar</button>
+      </footer>`;
+
+    const search = dialog.querySelector('.resenha-sk-search');
+    const list = dialog.querySelector('.resenha-sk-list');
+    const count = dialog.querySelector('.resenha-sk-count');
+    const btnRefresh = dialog.querySelector('.resenha-sk-refresh');
+    const btnClose = dialog.querySelector('.resenha-sk-close');
+    let skills = [];
+    let busy = false;
+
+    function render() {
+      if (!list) return;
+      list.replaceChildren();
+      const terms = normalizeText(search.value.trim()).split(/\s+/).filter(Boolean);
+      const matched = skills.filter(skill => {
+        if (!terms.length) return true;
+        const haystack = normalizeText([skill.name, skill.id, skill.description].join(' '));
+        return terms.every(term => haystack.includes(term));
+      });
+      const shown = matched.slice(0, SKILLS_RENDER_CAP);
+      count.textContent = (terms.length ? matched.length + ' de ' + skills.length : String(skills.length))
+        + (skills.length === 1 ? ' skill' : ' skills')
+        + (terms.length ? ' · filtro: ' + search.value.trim() : '')
+        + (matched.length > shown.length ? ' · mostrando as ' + shown.length + ' primeiras' : '');
+      if (!shown.length) {
+        const empty = document.createElement('li');
+        empty.className = 'resenha-sk-empty';
+        empty.textContent = skills.length ? 'Nenhuma skill corresponde ao filtro.' : 'Nenhuma skill encontrada nas pastas de skills.';
+        list.append(empty);
+        return;
+      }
+      for (const skill of shown) {
+        const item = document.createElement('li');
+        item.className = 'resenha-sk-item';
+        const main = document.createElement('div');
+        main.className = 'resenha-sk-main';
+        const name = document.createElement('span');
+        name.className = 'resenha-sk-name';
+        name.textContent = skill.name || skill.id;
+        const id = document.createElement('span');
+        id.className = 'resenha-sk-id';
+        id.textContent = skill.id + ' · ' + (skill.source === 'install' ? 'instalação' : 'usuário');
+        main.append(name, id);
+        if (skill.description) {
+          const desc = document.createElement('span');
+          desc.className = 'resenha-sk-desc';
+          desc.textContent = skill.description;
+          main.append(desc);
+        }
+        const actions = document.createElement('div');
+        actions.className = 'resenha-sk-actions';
+        const open = document.createElement('button');
+        open.type = 'button';
+        open.className = 'resenha-sk-open';
+        open.dataset.id = skill.id;
+        open.textContent = 'Abrir SKILL.md';
+        open.title = skill.file || '';
+        const folder = document.createElement('button');
+        folder.type = 'button';
+        folder.className = 'resenha-sk-dir';
+        folder.dataset.id = skill.id;
+        folder.textContent = 'Pasta';
+        folder.title = skill.dir || '';
+        actions.append(open, folder);
+        item.append(main, actions);
+        list.append(item);
+      }
+    }
+
+    async function load() {
+      if (busy) return;
+      busy = true;
+      btnRefresh.disabled = true;
+      count.textContent = 'Lendo skills…';
+      try {
+        const data = await api.skillsList();
+        skills = Array.isArray(data?.skills) ? data.skills : [];
+        render();
+      } catch (error) {
+        skills = [];
+        list.replaceChildren();
+        count.textContent = 'Não foi possível ler as skills: ' + (error?.message || String(error));
+      } finally {
+        busy = false;
+        btnRefresh.disabled = false;
+      }
+    }
+
+    search.oninput = render;
+    btnRefresh.onclick = () => load();
+    btnClose.hidden = !!host;
+    btnClose.onclick = () => closeModal(dialog);
+    dialog.querySelectorAll('.resenha-sk-open-folder').forEach(btn => {
+      btn.onclick = async () => {
+        try {
+          const result = await api.skillsFolder({ target: btn.dataset.target });
+          if (!result?.opened && result?.error) toast('Não foi possível abrir a pasta: ' + result.error);
+        } catch (error) { toast(error.message || String(error)); }
+      };
+    });
+    list.onclick = async event => {
+      const btn = event.target.closest('button');
+      if (!btn || !btn.dataset.id) return;
+      btn.disabled = true;
+      try {
+        const result = btn.classList.contains('resenha-sk-open')
+          ? await api.skillsOpen({ id: btn.dataset.id })
+          : await api.skillsFolder({ target: btn.dataset.id });
+        if (!result?.opened && result?.error) count.textContent = 'Não foi possível abrir: ' + result.error;
+      } catch (error) { count.textContent = 'Não foi possível abrir: ' + (error.message || String(error)); }
+      finally { btn.disabled = false; }
+    };
+    if (host) host.append(dialog);
+    else {
+      dialog.addEventListener('cancel', e => { e.preventDefault(); closeModal(dialog); });
+      document.body.append(dialog);
+      dialog.showModal();
+    }
+    load();
+  }
+
+  // Modal de Fundo: escolhe uma imagem do PC (dialogo nativo no main), volta ao padrao ou
+  // desliga o fundo. O preview usa a mesma data URL ja carregada pelo applyWallpaper.
+  function openWallpaperModal(host) {
+    if (!host) document.querySelectorAll('.resenha-modal').forEach(closeModal);
+    const dialog = document.createElement(host ? 'section' : 'dialog');
+    dialog.className = 'resenha-modal resenha-wallpaper-modal';
+    dialog.innerHTML = `
+      <h2>Resenha Code · Plano de fundo</h2>
+      <p>Escolha uma imagem do seu PC (PNG, JPG, WEBP, GIF, BMP ou AVIF, até 30 MB). O fundo escolhido vale na hora, em toda a interface. “Usar fundo padrão” volta à arte original; “Sem fundo” deixa a tela escura lisa.</p>
+      <div class="resenha-wp-preview" aria-hidden="true"></div>
+      <p class="resenha-wp-current"></p>
+      <p class="resenha-wp-note" role="status"></p>
+      <div class="resenha-wp-actions">
+        <button type="button" class="resenha-wp-choose resenha-primary">Escolher imagem do PC…</button>
+        <button type="button" class="resenha-wp-default">Usar fundo padrão</button>
+        <button type="button" class="resenha-wp-off">Sem fundo</button>
+        <span class="resenha-wp-spacer"></span>
+        <button type="button" class="resenha-wp-close resenha-cancel">Fechar</button>
+      </div>`;
+
+    const preview = dialog.querySelector('.resenha-wp-preview');
+    const current = dialog.querySelector('.resenha-wp-current');
+    const note = dialog.querySelector('.resenha-wp-note');
+    const btnChoose = dialog.querySelector('.resenha-wp-choose');
+    const btnDefault = dialog.querySelector('.resenha-wp-default');
+    const btnOff = dialog.querySelector('.resenha-wp-off');
+    const btnClose = dialog.querySelector('.resenha-wp-close');
+    let busy = false;
+
+    function update() {
+      const off = settings?.wallpaper === false;
+      const file = settings?.wallpaperImage || '';
+      const mode = off ? 'off' : file ? 'custom' : 'default';
+      preview.dataset.mode = mode;
+      preview.style.backgroundImage = mode === 'custom' && wallpaperUrl ? 'url("' + String(wallpaperUrl).replace(/["\\]/g, '\\$&') + '")' : '';
+      if (mode === 'off') current.textContent = 'Sem fundo: a interface usa o fundo escuro liso.';
+      else if (mode === 'custom') current.textContent = 'Fundo personalizado: ' + file;
+      else current.textContent = 'Fundo padrão: arte original do Resenha Code (Tropa.jpg).';
+      current.title = mode === 'custom' ? file : '';
+      btnDefault.disabled = busy || mode === 'default';
+      btnOff.disabled = busy || mode === 'off';
+      btnChoose.disabled = busy;
+      btnChoose.textContent = busy ? 'Abrindo…' : 'Escolher imagem do PC…';
+    }
+
+    async function refreshPreview() {
+      if (settings?.wallpaper !== false && settings?.wallpaperImage && !wallpaperUrl) {
+        try {
+          const result = await api.wallpaperGet();
+          if (result?.dataUrl) { wallpaperUrl = result.dataUrl; setWallpaperImage(result.dataUrl); }
+          else if (result?.error) note.textContent = 'Imagem atual indisponível: ' + result.error;
+        } catch (error) { note.textContent = error.message || String(error); }
+      }
+      update();
+    }
+
+    btnChoose.onclick = async () => {
+      if (busy) return;
+      busy = true;
+      note.textContent = '';
+      update();
+      try {
+        const result = await api.wallpaperChoose();
+        if (result?.canceled) return;
+        wallpaperUrl = result?.dataUrl || '';
+        if (result?.settings) {
+          settings = result.settings;
+          wallpaperFile = result.settings.wallpaperImage || '';
+        }
+        setWallpaperImage(wallpaperUrl);
+        updateWallpaperButton();
+        update();
+        note.textContent = 'Fundo aplicado: ' + (result?.name || 'imagem');
+      } catch (error) {
+        note.textContent = 'Não foi possível usar essa imagem: ' + (error?.message || String(error));
+      } finally {
+        busy = false;
+        update();
+      }
+    };
+
+    btnDefault.onclick = async () => {
+      if (busy) return;
+      busy = true;
+      note.textContent = '';
+      update();
+      try {
+        const next = await api.save({ wallpaperImage: '', wallpaper: true });
+        settings = next;
+        wallpaperFile = '';
+        wallpaperUrl = '';
+        setWallpaperImage('');
+        apply(next);
+        note.textContent = 'Fundo padrão restaurado.';
+      } catch (error) { note.textContent = 'Não foi possível restaurar o fundo: ' + (error.message || String(error)); }
+      finally { busy = false; update(); }
+    };
+
+    btnOff.onclick = async () => {
+      if (busy) return;
+      busy = true;
+      note.textContent = '';
+      update();
+      try {
+        const next = await api.save({ wallpaper: false });
+        settings = next;
+        apply(next);
+        note.textContent = 'Fundo desligado.';
+      } catch (error) { note.textContent = 'Não foi possível desligar o fundo: ' + (error.message || String(error)); }
+      finally { busy = false; update(); }
+    };
+
+    btnClose.hidden = !!host;
+    btnClose.onclick = () => closeModal(dialog);
+    if (host) host.append(dialog);
+    else {
+      dialog.addEventListener('cancel', e => { e.preventDefault(); closeModal(dialog); });
+      document.body.append(dialog);
+      dialog.showModal();
+    }
+    update();
+    refreshPreview();
+  }
+
+  function editorFor(anchor) {
+    return anchor?.closest('[data-component="composer"]')?.querySelector('[data-component="composer-editor"][contenteditable=true]');
+  }
+
+  function replace(editor, text) {
+    editor.focus();
+    const selection = window.getSelection();
+    const range = document.createRange();
+    range.selectNodeContents(editor);
+    selection.removeAllRanges();
+    selection.addRange(range);
+    if (!document.execCommand('insertText', false, text)) throw new Error('Não foi possível atualizar o editor. Seu texto foi preservado.');
+    editor.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
+  }
+
+  async function improve(toolbar, button) {
+    const editor = editorFor(toolbar);
+    if (!editor) return toast('Abra uma conversa para editar o prompt.');
+    if (editor.querySelector('[data-mention]')) return toast('Melhore o texto antes de adicionar menções. Seus anexos foram preservados.');
+    const before = editor.innerText.trim();
+    if (!before) return toast('Escreva seu pedido antes de melhorar.');
+    button.disabled = true; button.textContent = 'Melhorando…';
+    try {
+      const result = await api.improve(before);
+      if (!editor.isConnected || editor.innerText.trim() !== before) return toast('O prompt mudou durante a melhoria. Seu texto atual foi preservado.');
+      original = { editor, text: before };
+      replace(editor, result.text);
+      toolbar.querySelector('.resenha-undo').hidden = false;
+      if (result.mode === 'local' && result.reason) console.info('[Resenha] Melhorar usou o modo local:', result.reason);
+      toast(result.mode === 'local'
+        ? 'Prompt organizado localmente. Revise antes de enviar.'
+        : 'Prompt melhorado por IA. Revise antes de enviar.');
+    } catch (error) { toast(error.message || String(error)); }
+    finally { button.disabled = false; button.textContent = '+ Melhorar'; }
+  }
+
+  async function rotateWarp() {
+    if (rotating) return;
+    rotating = true;
+    document.querySelectorAll('.resenha-system,.resenha-rotate').forEach(button => { button.disabled = true; });
+    document.querySelectorAll('.resenha-rotate').forEach(button => { button.textContent = 'Trocando…'; });
+    try {
+      const state = await api.rotate();
+      const ok = state?.Reason === 'ok';
+      const via = state?.Method === 'tor' ? 'Tor' : state?.Method === 'custom' ? 'comando próprio' : state?.Method === 'auto' ? 'VPN detectada' : state?.Method && state.Method !== 'warp' ? String(state.Method).toUpperCase() : 'WARP';
+      if (state?.Reason === 'manual') toast(state.Message || 'Rotação manual neste método.', 12000);
+      else toast(ok ? ('IP novo verificado (' + via + (state?.Address ? ': ' + state.Address : '') + ')') : ('Não foi possível trocar o IP: ' + (state?.Message || 'erro desconhecido')), ok ? 6000 : 14000);
+      await warpStatus();
+    }
+    catch (error) { toast(error.message || String(error)); }
+    finally {
+      rotating = false;
+      document.querySelectorAll('.resenha-system,.resenha-rotate').forEach(button => { button.disabled = false; });
+      document.querySelectorAll('.resenha-rotate').forEach(button => { button.textContent = 'Rotacionar IP'; });
+    }
+  }
+
+  async function useSystem() {
+    if (rotating) return;
+    rotating = true;
+    document.querySelectorAll('.resenha-system,.resenha-rotate').forEach(button => { button.disabled = true; });
+    try { const state = await api.useSystem(); toast(state.Message); await warpStatus(); }
+    catch (error) { toast(error.message || String(error)); }
+    finally {
+      rotating = false;
+      document.querySelectorAll('.resenha-system,.resenha-rotate').forEach(button => { button.disabled = false; });
+    }
+  }
+
+  // O roteador do app usa abas em memoria e um link interno real: history.pushState muda a URL
+  // mas nao cria aba. A rota precisa do serverKey em base64url (ex.: sidecar -> c2lkZWNhcg)
+  // e a aba so abre quando o clique passa pela interceptacao de links do app.
+  function encodeServerKey(raw) {
+    const bytes = new TextEncoder().encode(String(raw || 'sidecar'));
+    let bin = '';
+    for (const byte of bytes) bin += String.fromCharCode(byte);
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function openSessionTab(sessionId, serverKey) {
+    const openTab = document.querySelector('a[href^="/server/"]')?.getAttribute('href') || '';
+    const encoded = openTab.match(/^\/server\/([^/]+)\/session\//)?.[1] || encodeServerKey(serverKey || 'sidecar');
+    const route = `/server/${encoded}/session/${sessionId}`;
+    const anchor = document.createElement('a');
+    anchor.href = route;
+    anchor.textContent = 'abrir sessao';
+    anchor.tabIndex = -1;
+    anchor.setAttribute('aria-hidden', 'true');
+    anchor.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;overflow:hidden;';
+    document.body.appendChild(anchor);
+    try {
+      anchor.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window, button: 0 }));
+    } finally {
+      anchor.remove();
+    }
+    return new Promise(resolve => {
+      const started = Date.now();
+      const check = () => {
+        const opened = !!document.querySelector(`a[href="${route}"]`);
+        if (opened || Date.now() - started > 1500) resolve(opened);
+        else setTimeout(check, 80);
+      };
+      check();
+    });
+  }
+
+  async function createJailbreak(button) {
+    if (button.dataset.busy === '1') return;
+    button.dataset.busy = '1';
+    const buttons = document.querySelectorAll('.resenha-jailbreak');
+    const labels = new Map();
+    buttons.forEach(b => { labels.set(b, b.textContent); b.disabled = true; b.textContent = 'Criando…'; });
+    try {
+      const result = await api.jailbreak({});
+      const opened = result.id ? await openSessionTab(result.id, result.serverKey) : false;
+      toast(result.promptAccepted
+        ? (opened ? 'Conversa de jailbreak criada. Responda a entrevista curta na conversa.' : 'Conversa criada. Abra a sessão criada na busca de sessões.')
+        : 'Conversa criada, mas o envio da entrevista falhou: ' + (result.warning || 'erro desconhecido'));
+    } catch (error) { toast(error.message || String(error)); }
+    finally {
+      button.dataset.busy = '0';
+      buttons.forEach(b => { b.disabled = false; b.textContent = labels.get(b) || 'Criar Jailbreak'; });
+    }
+  }
+
+  function friendlyNetMessage(state) {
+    const raw = String(state?.Message || '');
+    if (/Status update:\s*Connected/i.test(raw)) return 'WARP conectado';
+    if (/Status update:\s*Disconnected/i.test(raw) && state?.Mode === 'system') return 'Internet normal (sem WARP)';
+    return raw || 'Sem estado da rede';
+  }
+
+  function netMethodLabel(state) {
+    const method = state?.Method || settings?.ipMethod || 'warp';
+    const labels = { tor: 'TOR', custom: 'MANUAL', auto: 'AUTO', warp: 'WARP', mullvad: 'MULLVAD', ivpn: 'IVPN', proton: 'PROTON', kaspersky: 'KASPERSKY' };
+    return labels[method] || String(method).toUpperCase();
+  }
+
+  async function warpStatus() {
+    try {
+      const state = await api.warp();
+      const method = state?.Method || '';
+      const tor = method === 'tor';
+      const prefix = method === 'tor' ? 'TOR' : method === 'custom' ? 'MANUAL' : method === 'warp' || !method ? 'WARP' : String(method).toUpperCase();
+      document.querySelectorAll('.resenha-proxy').forEach(el => {
+        el.textContent = state.Busy ? (prefix + ' · rotacionando') : state.Connected ? (prefix + ' ON') : state.Mode === 'system' ? 'INTERNET NORMAL' : (prefix + ' OFF');
+        el.title = state.Busy ? (tor ? 'Trocando o circuito de saída do Tor…' : 'Reconectando o túnel Cloudflare WARP…')
+          : state.Connected ? (state.Message || (tor ? 'Rede Tor ativa' : method === 'custom' ? 'Troca por comando próprio' : 'Cloudflare WARP conectado'))
+          : state.Mode === 'system' ? 'Internet normal do computador'
+          : (state.Message || 'Rede indisponível');
+        el.dataset.state = state.Connected ? 'on' : state.Mode === 'system' ? 'system' : 'off';
+        el.dataset.reason = state.Reason || '';
+      });
+      document.querySelectorAll('.resenha-net-state').forEach(el => { el.textContent = netMethodLabel(state); });
+      document.querySelectorAll('.resenha-net-status').forEach(el => {
+        const ip = state?.Address ? ' · IP ' + state.Address : '';
+        let text = state.Busy ? 'Rotacionando…' : friendlyNetMessage(state);
+        el.textContent = text + ip;
+        el.dataset.state = state.Connected ? 'on' : state.Mode === 'system' ? 'system' : 'off';
+      });
+      document.querySelectorAll('.resenha-net-detected').forEach(el => {
+        el.textContent = state?.Detected ? ('Detectado agora: ' + state.Detected + ' (' + (state.DetectedMethod || '') + ')') : '';
+      });
+      document.querySelectorAll('.resenha-net-tor-state').forEach(el => {
+        el.textContent = tor || state?.TorFound ? (state?.TorPath ? ('Tor: ' + state.TorPath) : '') : 'Tor não encontrado neste PC — baixe o Tor Browser ou escolha o tor.exe do Tor Browser.';
+      });
+      document.querySelectorAll('.resenha-system').forEach(button => button.setAttribute('aria-pressed', String(state.Mode === 'system')));
+    } catch {
+      document.querySelectorAll('.resenha-proxy').forEach(el => { el.textContent = 'REDE OFF'; el.title = 'Troca de IP indisponível'; el.dataset.state = 'off'; });
+      document.querySelectorAll('.resenha-net-status').forEach(el => { el.textContent = 'Troca de IP indisponível neste build.'; });
+    }
+  }
+
+  // ---------------------------------------------------------------- Rede (botao na barra do compositor)
+  // O botao Rede fica na barrinha do compositor e abre o painel de metodos (WARP, Tor, VPN,
+  // comando proprio). O painel e posicionado acima do botao (posicao fixa, fora do overflow
+  // do composer). Rotacionar, Auto-rotacao e Internet normal seguem na mesma barra.
+  // Downloads sao paginas oficiais (allowlist no main).
+  const TOR_DOWNLOAD_URL = 'https://www.torproject.org/download/';
+  const NET_METHOD_TEXT = {
+    auto: 'Detecta a VPN ativa no sistema (WARP, Mullvad, IVPN, Proton, Kaspersky) e rotaciona pelo método dela. Kaspersky e VPNs sem CLI são detectadas, mas a rotação fica no app delas ou no Comando próprio.',
+    warp: 'Cloudflare WARP: cliente oficial, IP novo a cada reconexão. O Resenha põe o WARP em modo proxy HTTP (127.0.0.1:<porta>) ao iniciar, como o Infinity: o motor e a sonda saem por esse proxy e a porta vem do próprio cliente. Trocar de método com o app aberto pede reiniciar o Resenha Code.',
+    tor: 'Rede Tor: usa o tor.exe do Tor Browser (ou o firefox.exe, binário Tor), sobe SOCKS 127.0.0.1:9050 e proxy HTTP 127.0.0.1:9052 (HTTPTunnelPort), rotaciona o circuito (NEWNYM) e confirma o IP de saída. O motor do Resenha sai pelo proxy HTTP do Tor. Trocar de método com o app aberto pede reiniciar o Resenha Code.',
+    custom: 'Comando próprio: o comando de troca roda em Rotacionar IP; o de restauração roda em Internet normal. O IP novo é confirmado pela sonda cdn-cgi/trace.'
+  };
+
+  function syncNetPanel(value) {
+    const method = value?.ipMethod || 'tor';
+    document.querySelectorAll('input[name="resenha-net-method"]').forEach(radio => { radio.checked = radio.value === method; });
+    document.querySelectorAll('.resenha-net-desc').forEach(el => { el.textContent = NET_METHOD_TEXT[method] || ''; });
+    document.querySelectorAll('.resenha-net-custom').forEach(el => { el.hidden = method !== 'custom'; });
+    document.querySelectorAll('.resenha-net-tor').forEach(el => { el.hidden = method !== 'tor'; });
+    const cmd = document.querySelector('.resenha-net-cmd');
+    const restore = document.querySelector('.resenha-net-restore');
+    if (cmd && document.activeElement !== cmd) cmd.value = value?.ipCommand || '';
+    if (restore && document.activeElement !== restore) restore.value = value?.ipRestore || '';
+  }
+
+  function placeNetPanel(panel, pill) {
+    const rect = pill.getBoundingClientRect();
+    const width = Math.min(340, Math.max(220, window.innerWidth - 16));
+    panel.style.width = width + 'px';
+    panel.style.left = Math.max(8, Math.min(window.innerWidth - width - 8, rect.right - width)) + 'px';
+    panel.style.right = 'auto';
+    panel.style.bottom = Math.max(8, window.innerHeight - rect.top + 8) + 'px';
+  }
+
+  let netPill = null;
+
+  function wireNet(root) {
+    const pill = root.querySelector('.resenha-net-pill');
+    const panel = root.querySelector('.resenha-net-panel');
+    netPill = pill;
+    pill.onclick = () => {
+      const open = panel.hidden;
+      if (open) placeNetPanel(panel, pill);
+      panel.hidden = !open;
+      pill.setAttribute('aria-expanded', String(open));
+      root.dataset.open = String(open);
+      if (open) { syncNetPanel(settings); warpStatus(); }
+    };
+    window.addEventListener('resize', () => { if (!panel.hidden && netPill) placeNetPanel(panel, netPill); });
+    root.querySelectorAll('input[name="resenha-net-method"]').forEach(radio => {
+      radio.onchange = async () => {
+        if (!radio.checked) return;
+        try {
+          const previous = settings?.ipMethod || '';
+          apply(await api.save({ ipMethod: radio.value }));
+          const proxied = method => method === 'tor' || method === 'warp';
+          const needsRestart = proxied(radio.value) || proxied(previous);
+          toast('Método de rede: ' + radio.closest('label').textContent.trim() + '.' + (needsRestart ? ' Reinicie o Resenha Code para o motor usar o novo caminho de rede.' : ''));
+          await warpStatus();
+        } catch (error) { toast(error.message || String(error)); syncNetPanel(settings); }
+      };
+    });
+    root.querySelector('.resenha-net-proxifier').onclick = async event => {
+      const button = event.currentTarget;
+      button.disabled = true;
+      try {
+        const result = await api.proxifierProfile();
+        toast(result.openedProxifier
+          ? 'Regra Proxifier gerada e aberta: só ResenhaCode.exe/opencode-cli.exe via Tor.'
+          : 'Regra Proxifier gerada em ' + result.file + ' (instale o Proxifier e abra o arquivo).', 12000);
+      } catch (error) { toast(error.message || String(error)); }
+      finally { button.disabled = false; }
+    };
+    root.querySelector('.resenha-net-savecmd').onclick = async event => {
+      const button = event.currentTarget;
+      button.disabled = true;
+      try {
+        apply(await api.save({
+          ipCommand: root.querySelector('.resenha-net-cmd').value,
+          ipRestore: root.querySelector('.resenha-net-restore').value
+        }));
+        toast('Comando de troca de IP salvo.');
+      } catch (error) { toast(error.message || String(error)); }
+      finally { button.disabled = false; }
+    };
+    root.querySelector('.resenha-net-torchoose').onclick = async event => {
+      const button = event.currentTarget;
+      button.disabled = true;
+      try {
+        const result = await api.torChoose();
+        if (!result?.canceled) { apply(result.settings); toast('Tor selecionado: ' + result.path); await warpStatus(); }
+      } catch (error) { toast(error.message || String(error)); }
+      finally { button.disabled = false; }
+    };
+    root.querySelectorAll('[data-net-url]').forEach(button => {
+      button.onclick = async () => {
+        try { await api.openExternal({ url: button.dataset.netUrl }); }
+        catch (error) { toast(error.message || String(error)); }
+      };
+    });
+  }
+
+    function mountNet() {
+    if (document.querySelector('.resenha-net')) return;
+    const root = document.createElement('div');
+    root.className = 'resenha-net';
+    root.dataset.open = 'false';
+    root.innerHTML = `
+      <div class="resenha-net-panel" hidden role="dialog" aria-label="Troca de IP">
+        <div class="resenha-net-title">Rede / Trocar IP</div>
+        <p class="resenha-net-hint">Escolha o método. Os botões Rotacionar IP, Auto-rotação e Internet normal ficam na barrinha do compositor.</p>
+        <label><input type="radio" name="resenha-net-method" value="warp"> Cloudflare WARP</label>
+        <label><input type="radio" name="resenha-net-method" value="tor"> Rede Tor (Tor Browser)</label>
+        <label><input type="radio" name="resenha-net-method" value="auto"> VPN conectada (detectar automaticamente)</label>
+        <label><input type="radio" name="resenha-net-method" value="custom"> Comando próprio</label>
+        <p class="resenha-net-desc"></p>
+        <p class="resenha-net-detected"></p>
+        <p class="resenha-net-status" role="status">Verificando rede...</p>
+        <div class="resenha-net-tor" hidden>
+          <p class="resenha-net-tor-state"></p>
+          <div class="resenha-net-downloads">
+            <button type="button" class="resenha-net-torchoose">Escolher tor.exe...</button>
+            <button type="button" data-net-url="${TOR_DOWNLOAD_URL}" title="${TOR_DOWNLOAD_URL}">Baixar Tor Browser</button>
+            <button type="button" class="resenha-net-proxifier" title="Gera regra do Proxifier para rotear só o Resenha Code pelo Tor (não mexe no resto do PC)">Regra Proxifier (só Resenha)</button>
+          </div>
+        </div>
+        <div class="resenha-net-custom" hidden>
+          <label>Comando de troca de IP<input class="resenha-net-cmd" type="text" spellcheck="false" placeholder="ex.: meu-rotador.exe --next"></label>
+          <label>Comando de restauração<input class="resenha-net-restore" type="text" spellcheck="false" placeholder="ex.: meu-rotador.exe --restore"></label>
+          <div class="resenha-net-downloads"><button type="button" class="resenha-net-savecmd">Salvar comando</button></div>
+        </div>
+      </div>
+      <button type="button" class="resenha-net-pill" aria-expanded="false" aria-haspopup="true" hidden title="Escolher método de troca de IP (WARP / Tor / VPN / comando)">
+        <span class="resenha-net-label">Rede</span><span class="resenha-net-state">...</span>
+      </button>`;
+    document.body.append(root);
+    wireNet(root);
+    if (settings) syncNetPanel(settings);
+    applyAutoWarpButtons();
+  }
+  document.addEventListener('click', event => {
+    const root = document.querySelector('.resenha-net');
+    if (!root || root.dataset.open !== 'true') return;
+    if (event.target instanceof Element && event.target.closest('.resenha-net-panel, .resenha-net-pill')) return;
+    const panel = root.querySelector('.resenha-net-panel');
+    if (panel) panel.hidden = true;
+    root.dataset.open = 'false';
+    document.querySelector('.resenha-net-pill')?.setAttribute('aria-expanded', 'false');
+  }, true);
+
+  // ---------------------------------------------------------------- Auto WARP
+  // Motor padrão: daemon AutoWARP do main (runtime/autowarp.mjs, upstream ckfranckk/autowarp).
+  // Ele vigia o serviço local, detecta o limite grátis pela API, troca o IP pelo Cloudflare WARP
+  // e reenvia a continuação na mesma sessão. Quando o main responde daemon: true, o detector
+  // abaixo não roda para não duplicar troca de IP nem continuação.
+  // Reserva (daemon fora do ar): ao aparecer a mensagem de limite grátis no chat (linhas
+  // Error/Notice recentes da timeline, desde da última mensagem do usuário) com o toggle ligado:
+  // fecha o aviso de upsell, troca o IP do Cloudflare WARP e envia a continuação pelo compositor.
+  // Qualquer etapa que ainda não esteja pronta só reagenda a tentativa: o ciclo insiste até a
+  // mensagem sair, ou até o toggle ser desligado. O estado do toggle fica gravado no perfil (main).
+  const AUTO_WARP_MESSAGE = 'Continue de onde você parou. Retome exatamente a tarefa anterior do ponto em que foi interrompida e siga até concluir.';
+  // Além dos textos antigos de limite grátis, cobre a resposta real do gateway
+  // ("Free usage limit reached. Free models work in OpenCode...") e o erro de compactação que
+  // aparece no lugar dela quando o contexto estoura o teto de saída do modelo grátis.
+  const AUTO_WARP_LIMIT = /Voc[eê] usou as mensagens gratuitas de hoje|Limite de uso gratuito excedido|Limite gratuito atingido|FreeUsageLimitError|You['’]ve used today['’]s free messages|Free limit reached|Free usage exceeded|Free usage limit reached|Free models work in OpenCode|usage limit reached|rate limit reached|Compaction summary reached the output token limit|compaction\.failed/i;
+  const AUTO_WARP_DISMISS = ['Não mostrar novamente', "Don't show again", 'No mostrar de nuevo', 'Ne plus afficher à nouveau', 'Non mostrare più', 'Nicht mehr anzeigen', 'No volver a mostrar', 'Nie pokazuj ponownie', '不再显示', '今後表示しない'];
+  const AUTO_WARP_RETRY_MS = 2500;
+  const autoWarpHandled = new Set();
+  let autoWarpEnabled = false;
+  let autoWarpDaemon = false;
+  let autoWarpBusy = false;
+  let autoWarpCheckTimer = 0;
+  let autoWarpDismissTimer = 0;
+
+  const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+  const autoWarpLog = (...args) => console.info('[Resenha][AutoWARP]', ...args);
+
+  function applyAutoWarpButtons() {
+    document.querySelectorAll('.resenha-autowarp').forEach(button => {
+      button.setAttribute('aria-pressed', String(autoWarpEnabled));
+      button.dataset.busy = autoWarpBusy ? '1' : '0';
+      button.title = autoWarpEnabled
+        ? (autoWarpDaemon
+          ? 'Auto-rotação ligada (daemon AutoWARP): quando a mensagem de limite grátis aparecer no chat, troca o IP pelo Cloudflare WARP e envia a continuação, insistindo até conseguir'
+          : 'Auto-rotação ligada: quando a mensagem de limite grátis aparecer no chat, troca o IP pelo método escolhido (WARP, Tor ou comando próprio) e envia a continuação, insistindo até conseguir')
+        : 'Auto-rotação desligada: clicar liga a troca do IP pelo método escolhido + envio automático da continuação quando a mensagem de limite grátis aparecer no chat';
+    });
+  }
+
+  function applyAutoWarp(enabled, info) {
+    autoWarpEnabled = !!enabled;
+    autoWarpDaemon = autoWarpEnabled && !!info?.daemon;
+    applyAutoWarpButtons();
+  }
+
+  async function toggleAutoWarp() {
+    if (!api.autoWarpSet) return toast('Auto WARP indisponível neste build.');
+    if (autoWarpBusy) return;
+    autoWarpBusy = true;
+    applyAutoWarpButtons();
+    const next = !autoWarpEnabled;
+    try {
+      const saved = await api.autoWarpSet({ enabled: next });
+      applyAutoWarp(saved?.enabled === true, saved);
+      toast(autoWarpEnabled
+        ? (autoWarpDaemon
+          ? 'Auto-rotação ativada (daemon AutoWARP): ao aparecer a mensagem de limite grátis no chat, o daemon troca o IP pelo Cloudflare WARP e envia a continuação até conseguir.'
+          : 'Auto-rotação ativada: ao aparecer a mensagem de limite grátis no chat, troca o IP pelo método escolhido e envia a continuação até conseguir.')
+        : 'Auto-rotação desativada.', 9000);
+    } catch (error) { toast('Auto WARP: ' + (error?.message || String(error))); }
+    finally { autoWarpBusy = false; applyAutoWarpButtons(); }
+  }
+
+  function normalizeLabel(value) {
+    return String(value || '').replace(/\s+/g, ' ').trim().toLowerCase();
+  }
+
+  // Fecha o diálogo de upsell pelo botão "Não mostrar novamente"/"Don't show again" (persiste go_upsell_dont_show).
+  // Nunca clica no X nem no botão de assinar: o X abre o diálogo de conectar provedor.
+  function dismissUpsell() {
+    const stack = document.querySelector('[data-component="dialog-stack"]');
+    if (!stack) return false;
+    const wanted = new Set(AUTO_WARP_DISMISS.map(normalizeLabel));
+    const buttons = [...stack.querySelectorAll('button, [role="button"]')];
+    const target = buttons.find(b => wanted.has(normalizeLabel(b.textContent)) || wanted.has(normalizeLabel(b.getAttribute('aria-label'))));
+    if (!target) return false;
+    autoWarpLog('diálogo de upsell fechado pelo botão:', normalizeLabel(target.textContent) || normalizeLabel(target.getAttribute('aria-label')));
+    target.click();
+    return true;
+  }
+
+  // Linhas reais da timeline (o app monta cada uma dentro de um [data-timeline-key]);
+  // TurnGap e bottom-spacer ficam fora do conjunto de mensagens.
+  function timelineRows() {
+    return [...document.querySelectorAll('[data-timeline-key] [data-timeline-row]')].filter(row => row.getAttribute('data-timeline-row') !== 'TurnGap');
+  }
+
+  function composerEditor() {
+    const editors = [...document.querySelectorAll('[data-component="composer-editor"][contenteditable="true"]')];
+    return editors.find(ed => ed.offsetParent !== null) || editors[0] || null;
+  }
+
+  function sendButton() {
+    const buttons = [...document.querySelectorAll('form[data-component="composer"] button[aria-label]')];
+    return buttons.find(b => /^(Enviar|Send)$/i.test((b.getAttribute('aria-label') || '').trim()) && !b.disabled)
+      || buttons.find(b => /^(Enviar|Send)$/i.test((b.getAttribute('aria-label') || '').trim()))
+      || null;
+  }
+
+  async function waitFor(getter, timeoutMs, intervalMs = 120) {
+    const started = Date.now();
+    while (Date.now() - started <= timeoutMs) {
+      const value = getter();
+      if (value) return value;
+      await sleep(intervalMs);
+    }
+    return null;
+  }
+
+  function scheduleAutoWarpCheck(delay = 350) {
+    clearTimeout(autoWarpCheckTimer);
+    autoWarpCheckTimer = setTimeout(checkAutoWarp, delay);
+  }
+
+  // Procura o limite nas linhas desde a última mensagem do usuário até o fim da timeline:
+  // o erro de limite pode ser seguido por aviso/erro de compactação no mesmo turno, então
+  // olhar só a última linha perdia o gatilho. A chave é o data-message-id (userMessageID)
+  // da linha, que muda a cada continuação enviada.
+  function checkAutoWarp() {
+    if (!autoWarpEnabled || autoWarpDaemon || autoWarpBusy) return;
+    const rows = timelineRows();
+    if (!rows.length) return;
+    let match = null, matchIndex = -1;
+    for (let i = rows.length - 1; i >= 0; i--) {
+      const row = rows[i];
+      const tag = row.getAttribute('data-timeline-row');
+      if (tag === 'UserMessage') break;
+      if (tag !== 'Error' && tag !== 'Notice') continue;
+      const text = String(row.innerText || row.textContent || '').replace(/\s+/g, ' ').trim();
+      if (!text || !AUTO_WARP_LIMIT.test(text)) continue;
+      match = { row, text };
+      matchIndex = i;
+      break;
+    }
+    if (!match) return;
+    const key = match.row.getAttribute('data-message-id') || ('idx:' + matchIndex + ':' + match.text.slice(0, 120));
+    if (autoWarpHandled.has(key)) return;
+    autoWarpLog('limite grátis detectado na timeline; chave:', key, '| texto:', match.text.slice(0, 140));
+    runAutoWarpCycle(key);
+  }
+
+  // Uma tentativa do ciclo: sem IP novo verificado, rotaciona; com o IP novo, preenche o
+  // compositor e clica em Enviar. Só devolve sent: true quando a continuação saiu.
+  async function autoWarpAttempt(verified) {
+    if (!verified) {
+      let state = null;
+      try {
+        state = await api.rotate();
+      } catch (error) {
+        autoWarpLog('rotação falhou; nova tentativa em instantes:', error?.message || String(error));
+        return { verified: null, sent: false };
+      }
+      if (!state || state.Reason !== 'ok' || !state.Address) {
+        autoWarpLog('rotação sem confirmação; nova tentativa em instantes:', JSON.stringify({ Reason: state?.Reason, Changed: state?.Changed, Address: state?.Address, PreviousAddress: state?.PreviousAddress, Strategy: state?.Strategy, Attempts: state?.Attempts, Probe: state?.Probe, Message: state?.Message }));
+        if (state?.Reason === 'manual') return { verified: null, sent: false, stop: state.Message || 'Rotação manual necessária neste método.' };
+        return { verified: null, sent: false };
+      }
+      autoWarpLog('rotação:', JSON.stringify({ Address: state.Address, PreviousAddress: state.PreviousAddress, Changed: state.Changed, Reason: state.Reason, Strategy: state.Strategy, Attempts: state.Attempts, Probe: state.Probe, Message: state.Message }));
+      verified = state;
+    }
+    if (!autoWarpEnabled) return { verified, sent: false };
+    dismissUpsell();
+    const editor = composerEditor();
+    if (!editor) {
+      autoWarpLog('compositor não encontrado; nova tentativa em instantes');
+      return { verified, sent: false };
+    }
+    replace(editor, AUTO_WARP_MESSAGE);
+    editor.dispatchEvent(new Event('input', { bubbles: true }));
+    await sleep(250);
+    const send = await waitFor(() => {
+      const btn = sendButton();
+      return btn && !btn.disabled ? btn : null;
+    }, 3000, 100);
+    if (!send) {
+      autoWarpLog('botão Enviar não habilitou; nova tentativa em instantes');
+      return { verified, sent: false };
+    }
+    if (!autoWarpEnabled) return { verified, sent: false };
+    send.click();
+    return { verified, sent: true };
+  }
+
+  async function runAutoWarpCycle(key) {
+    if (autoWarpBusy || autoWarpDaemon) return;
+    autoWarpBusy = true;
+    applyAutoWarpButtons();
+    autoWarpDismissTimer = setInterval(dismissUpsell, 250);
+    toast('Auto-rotação: mensagem de limite grátis detectada. Trocando o IP e enviando a continuação…', 20000);
+    try {
+      let verified = null;
+      while (autoWarpEnabled) {
+        let result = { verified, sent: false };
+        try {
+          result = await autoWarpAttempt(verified);
+        } catch (error) {
+          autoWarpLog('tentativa falhou; nova tentativa em instantes:', error?.message || String(error));
+        }
+        verified = result.verified;
+        if (result.stop) {
+          toast('Auto-rotação: ' + result.stop, 14000);
+          break;
+        }
+        if (result.sent) {
+          autoWarpHandled.add(key);
+          if (autoWarpHandled.size > 300) autoWarpHandled.delete(autoWarpHandled.values().next().value);
+          autoWarpLog('continuação enviada:', JSON.stringify({ key, address: verified.Address, previous: verified.PreviousAddress, strategy: verified.Strategy, attempts: verified.Attempts, probe: verified.Probe }));
+          const trocado = verified.PreviousAddress && verified.Address && verified.PreviousAddress !== verified.Address
+            ? 'IP trocado (' + verified.PreviousAddress + ' → ' + verified.Address + ')'
+            : 'WARP em ' + (verified.Address || '?');
+          toast('Auto WARP: ' + trocado + '. Continuação enviada.', 20000);
+          return;
+        }
+        if (!autoWarpEnabled) break;
+        await sleep(AUTO_WARP_RETRY_MS);
+      }
+    } finally {
+      if (autoWarpDismissTimer) { clearInterval(autoWarpDismissTimer); autoWarpDismissTimer = 0; }
+      autoWarpBusy = false;
+      applyAutoWarpButtons();
+    }
+  }
+
+  // ---------------------------------------------------------------- Ditado por voz (microfone)
+  // Botao de microfone ao lado do Enviar: grava PCM mono pelo Web Audio (16 kHz), envia ao main
+  // (IPC resenha:speech-transcribe -> whisper.cpp local) e insere o texto reconhecido no compositor.
+  const MIC_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0"/><path d="M12 18v3"/><path d="M8.5 21h7"/></svg>';
+  const STOP_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/></svg>';
+  const SPIN_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9"/></svg>';
+  const MIC_STATES = {
+    idle: { label: 'Ditar por voz', title: 'Ditar por voz: fale o prompt e o Resenha Code transcreve no compositor (whisper.cpp local)', icon: MIC_ICON },
+    starting: { label: 'Abrindo microfone', title: 'Abrindo o microfone…', icon: SPIN_ICON },
+    recording: { label: 'Parar gravação e transcrever', title: 'Gravando… clique para parar e transcrever o prompt', icon: STOP_ICON },
+    transcribing: { label: 'Transcrevendo áudio', title: 'Transcrevendo o áudio com o whisper.cpp local…', icon: SPIN_ICON }
+  };
+  const DICTATION_MAX_MS = 180000;
+  // ScriptProcessor entrega blocos de 2048 amostras (~128 ms a 16 kHz): ao parar, espera uma
+  // cauda para o ultimo bloco chegar antes de cortar tracks/contexto.
+  const DICTATION_TAIL_MS = 320;
+  const dictation = { state: 'idle', stream: null, ctx: null, source: null, proc: null, mute: null, timer: 0, chunks: [], frames: 0, sampleRate: 16000 };
+  let dictationPendingSend = false;
+  const dictationLog = (...args) => console.info('[Resenha][Ditado]', ...args);
+
+  function applyDictationButtons() {
+    const meta = MIC_STATES[dictation.state] || MIC_STATES.idle;
+    document.querySelectorAll('.resenha-mic').forEach(button => {
+      button.dataset.state = dictation.state;
+      button.setAttribute('aria-label', meta.label);
+      button.setAttribute('aria-pressed', String(dictation.state === 'recording'));
+      button.title = meta.title;
+      if (button.dataset.icon !== dictation.state) {
+        button.innerHTML = meta.icon;
+        button.dataset.icon = dictation.state;
+      }
+    });
+  }
+
+  function setDictationState(state) {
+    dictation.state = state;
+    applyDictationButtons();
+  }
+
+  function cleanupDictationAudio() {
+    clearTimeout(dictation.timer);
+    dictation.timer = 0;
+    const { stream, ctx, source, proc, mute } = dictation;
+    dictation.stream = dictation.ctx = dictation.source = dictation.proc = dictation.mute = null;
+    if (proc) { try { proc.onaudioprocess = null; proc.disconnect(); } catch {} }
+    if (source) { try { source.disconnect(); } catch {} }
+    if (mute) { try { mute.disconnect(); } catch {} }
+    if (stream) { for (const track of stream.getTracks()) { try { track.stop(); } catch {} } }
+    if (ctx) { try { ctx.close(); } catch {} }
+  }
+
+  function insertDictation(editor, text) {
+    editor.focus({ preventScroll: true });
+    const selection = window.getSelection();
+    const inside = !!(selection && selection.rangeCount && editor.contains(selection.anchorNode));
+    const current = (editor.innerText || '').replace(/\u200b/g, '');
+    const trimmed = current.trim();
+    let insert = text;
+    if (!inside) {
+      const range = document.createRange();
+      range.selectNodeContents(editor);
+      range.collapse(false);
+      selection.removeAllRanges();
+      selection.addRange(range);
+      if (trimmed && !/\s$/.test(current)) insert = ' ' + text;
+    } else {
+      // Com o cursor dentro do editor, separa do texto vizinho com um espaco quando faltar.
+      const range = selection.getRangeAt(0);
+      const before = range.cloneRange();
+      before.selectNodeContents(editor);
+      before.setEnd(range.startContainer, range.startOffset);
+      const after = range.cloneRange();
+      after.selectNodeContents(editor);
+      after.setStart(range.endContainer, range.endOffset);
+      const beforeText = before.toString().replace(/\u200b/g, '');
+      const afterText = after.toString().replace(/\u200b/g, '');
+      if (beforeText && !/\s$/.test(beforeText)) insert = ' ' + insert;
+      if (afterText && !/^\s/.test(afterText)) insert = insert + ' ';
+    }
+    let applied = false;
+    try { applied = document.execCommand('insertText', false, insert); } catch { applied = false; }
+    if (!applied) {
+      replace(editor, trimmed ? trimmed + ' ' + text : text);
+      return;
+    }
+    editor.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: insert }));
+  }
+
+  async function startDictation() {
+    if (dictation.state !== 'idle') return;
+    if (!api.speechTranscribe || !api.speechStatus) return toast('Ditado por voz indisponível neste build.');
+    if (!navigator.mediaDevices?.getUserMedia) return toast('Este computador não expôs o microfone para o app.');
+    setDictationState('starting');
+    let micStatus;
+    try { micStatus = await api.speechStatus(); }
+    catch (error) { setDictationState('idle'); return toast('Ditado: ' + (error?.message || String(error)), 12000); }
+    if (!micStatus?.available) {
+      setDictationState('idle');
+      const detail = micStatus && micStatus.binaryExists === false
+        ? 'binário whisper-cli.exe ausente'
+        : 'modelo do Whisper ausente em ' + ((micStatus?.modelDirs || [])[0] || 'runtime\\whisper\\models');
+      return toast('Ditado indisponível: ' + detail + '. Rode tools\\whisper-setup.js para instalar.', 14000);
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      const ctx = new Ctx({ sampleRate: 16000 });
+      await ctx.resume().catch(() => {});
+      const source = ctx.createMediaStreamSource(stream);
+      const proc = ctx.createScriptProcessor(2048, 1, 1);
+      const mute = ctx.createGain();
+      mute.gain.value = 0;
+      dictation.stream = stream; dictation.ctx = ctx; dictation.source = source; dictation.proc = proc; dictation.mute = mute;
+      dictation.chunks = []; dictation.frames = 0; dictation.sampleRate = ctx.sampleRate || 16000;
+      dictationPendingSend = false;
+      proc.onaudioprocess = event => {
+        if (dictation.proc !== proc) return;
+        const input = event.inputBuffer.getChannelData(0);
+        const copy = new Float32Array(input.length);
+        copy.set(input);
+        dictation.chunks.push(copy);
+        dictation.frames += copy.length;
+      };
+      source.connect(proc);
+      proc.connect(mute);
+      mute.connect(ctx.destination);
+      for (const track of stream.getAudioTracks()) track.onended = () => { if (dictation.state === 'recording') stopDictation(); };
+      dictation.timer = setTimeout(() => {
+        if (dictation.state === 'recording') { toast('Ditado: limite de 3 minutos atingido; transcrevendo…', 6000); stopDictation(); }
+      }, DICTATION_MAX_MS);
+      setDictationState('recording');
+      dictationLog('gravação iniciada | sampleRate:', dictation.sampleRate, '| microfone:', stream.getAudioTracks()[0]?.label || '?');
+      toast('Gravando… fale o prompt e clique no microfone de novo para parar e transcrever.', 6000);
+    } catch (error) {
+      cleanupDictationAudio();
+      setDictationState('idle');
+      const name = error?.name || '';
+      toast(name === 'NotAllowedError' || name === 'SecurityError'
+        ? 'Microfone bloqueado: permita o acesso ao microfone nas configurações de privacidade do Windows.'
+        : 'Não foi possível abrir o microfone: ' + (error?.message || String(error)), 12000);
+    }
+  }
+
+  async function stopDictation() {
+    if (dictation.state !== 'recording') return;
+    clearTimeout(dictation.timer);
+    dictation.timer = 0;
+    setDictationState('transcribing');
+    // Deixa o ultimo bloco do ScriptProcessor chegar antes de cortar tracks/contexto.
+    await sleep(DICTATION_TAIL_MS);
+    const chunks = dictation.chunks;
+    const frames = dictation.frames;
+    const rate = dictation.sampleRate;
+    const seconds = frames / Math.max(1, rate);
+    cleanupDictationAudio();
+    try {
+      if (!frames) {
+        dictationPendingSend = false;
+        setDictationState('idle');
+        return toast('Nenhum áudio capturado. Clique no microfone e fale de novo.', 6000);
+      }
+      const all = new Float32Array(frames);
+      let offset = 0;
+      for (const chunk of chunks) { all.set(chunk, offset); offset += chunk.length; }
+      const pcm = new Int16Array(frames);
+      for (let i = 0; i < frames; i++) {
+        const s = Math.max(-1, Math.min(1, all[i]));
+        pcm[i] = s < 0 ? Math.round(s * 0x8000) : Math.round(s * 0x7fff);
+      }
+      const bytes = new Uint8Array(pcm.buffer);
+      let binary = '';
+      const step = 0x8000;
+      for (let i = 0; i < bytes.length; i += step) binary += String.fromCharCode.apply(null, bytes.subarray(i, i + step));
+      const pcm16Base64 = btoa(binary);
+      dictationLog('gravação parada | segundos:', seconds.toFixed(2), '| PCM bytes:', bytes.length);
+      toast('Transcrevendo o áudio…', 8000);
+      const result = await api.speechTranscribe({ pcm16Base64, sampleRate: rate, language: 'pt' });
+      dictationLog('transcrição:', JSON.stringify({ ok: result?.ok, ms: result?.ms, silent: result?.silent, code: result?.code, text: result?.text ? String(result.text).slice(0, 120) : '' }));
+      if (!result?.ok) {
+        dictationPendingSend = false;
+        setDictationState('idle');
+        return toast('Ditado: ' + (result?.error || 'falha ao transcrever.'), 12000);
+      }
+      const text = String(result.text || '').replace(/\s+/g, ' ').trim();
+      if (!text) {
+        dictationPendingSend = false;
+        setDictationState('idle');
+        return toast(result?.silent ? 'Nenhuma fala reconhecida. Fale mais perto do microfone e tente de novo.' : 'Nada foi reconhecido. Fale mais perto do microfone e tente de novo.', 8000);
+      }
+      const editor = composerEditor();
+      if (!editor) {
+        dictationPendingSend = false;
+        try { await navigator.clipboard.writeText(text); toast('Texto ditado copiado para a área de transferência. Abra uma conversa e cole.', 10000); }
+        catch { toast('Texto ditado: ' + text, 12000); }
+        setDictationState('idle');
+        return;
+      }
+      const sendNow = dictationPendingSend;
+      dictationPendingSend = false;
+      insertDictation(editor, text);
+      setDictationState('idle');
+      if (sendNow) {
+        await sleep(120);
+        const send = await waitFor(() => sendButton(), 3000, 80);
+        if (send) {
+          send.click();
+          toast('Prompt ditado e enviado.', 6000);
+          return;
+        }
+        toast('Prompt ditado inserido, mas o botão Enviar não habilitou. Revise e envie manualmente.', 10000);
+        return;
+      }
+      toast('Prompt ditado e inserido (' + (seconds < 10 ? seconds.toFixed(1) : Math.round(seconds)) + 's de áudio). Revise antes de enviar.', 6000);
+    } catch (error) {
+      dictationPendingSend = false;
+      setDictationState('idle');
+      toast('Ditado: ' + (error?.message || String(error)), 12000);
+    }
+  }
+
+  function toggleDictation() {
+    if (dictation.state === 'idle') startDictation();
+    else if (dictation.state === 'recording') stopDictation();
+  }
+
+  function dictationActive() {
+    return dictation.state === 'recording' || dictation.state === 'transcribing';
+  }
+
+  function sendControlFrom(target) {
+    if (!(target instanceof Element)) return null;
+    const button = target.closest('form[data-component="composer"] button[aria-label]');
+    if (!button) return null;
+    return /^(Enviar|Send)$/i.test((button.getAttribute('aria-label') || '').trim()) ? button : null;
+  }
+
+  // Enviar durante a gravação/transcrição não descarta a fala: termina de capturar a cauda,
+  // transcreve, insere o texto no compositor e só então dispara o envio.
+  function queueDictationSend(event) {
+    if (!dictationActive()) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    dictationPendingSend = true;
+    if (dictation.state === 'recording') stopDictation();
+    else toast('Terminando a transcrição e enviando o prompt ditado…', 6000);
+  }
+
+  document.addEventListener('click', event => {
+    if (!dictationActive() || !sendControlFrom(event.target)) return;
+    queueDictationSend(event);
+  }, true);
+
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
+    if (!dictationActive()) return;
+    const target = event.target;
+    if (!(target instanceof Element) || !target.closest('[data-component="composer-editor"]')) return;
+    queueDictationSend(event);
+  }, true);
+
+  // Insere o botao de microfone imediatamente a esquerda do Enviar (composer-actions).
+  function mountMic() {
+    for (const composer of document.querySelectorAll('form[data-component="composer"]')) {
+      // O React remonta o composer durante a navegacao e o Enviar pode ficar momentaneamente
+      // dentro de outro no; ancora no filho direto de composer-actions que contem o Enviar.
+      try {
+        const actions = composer.querySelector('[data-slot="composer-actions"]');
+        if (!actions || actions.querySelector('.resenha-mic')) continue;
+        const send = [...actions.querySelectorAll('button[aria-label]')].find(b => /^(Enviar|Send)$/i.test((b.getAttribute('aria-label') || '').trim()));
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'resenha-mic';
+        button.dataset.state = dictation.state;
+        button.onclick = toggleDictation;
+        let anchor = send || null;
+        while (anchor && anchor.parentNode !== actions) anchor = anchor.parentNode;
+        if (anchor && anchor.parentNode === actions) actions.insertBefore(button, anchor);
+        else actions.prepend(button);
+      } catch (error) {
+        console.warn('[Resenha][Ditado] falha ao montar o microfone:', error?.message || String(error));
+      }
+    }
+    applyDictationButtons();
+  }
+
+  // ---------------------------------------------------------------- Densidade da barra
+  // A barra e nowrap: nunca quebra para segunda linha. Em compositor estreito (ou com label
+  // temporario maior, como "Trocando…" e "Criando…"), a densidade compacta
+  // padding/fonte/esconde a marca antes de faltar espaco. Medida pela largura real da barra.
+  const toolbarObservers = new WeakMap();
+  // Sem marca na barra (so chip de rede + acoes), os limites desceram em relacao a 2.11.2;
+  // o loop de overflow abaixo cobre qualquer estimativa otimista.
+  function updateToolbarDensity(bar) {
+    // Skin Infinity: os botoes ficam no tamanho normal e a barra quebra em linha quando
+    // falta espaco; densidade compacta so existe no visual padrao.
+    if (document.documentElement.dataset.resenhaSkin === 'infinity') {
+      if (bar.dataset.density !== 'wide') bar.dataset.density = 'wide';
+      return;
+    }
+    // Largura border-box da barra: estavel mesmo quando a densidade muda o padding.
+    const width = bar.clientWidth;
+    let density = width < 520 ? 'tight' : width < 590 ? 'narrow' : width < 668 ? 'medium' : 'wide';
+    if (bar.dataset.density !== density) bar.dataset.density = density;
+    // Label temporario pode crescer depois do ultimo resize; sobe a compactacao ate caber.
+    while (bar.scrollWidth > bar.clientWidth && density !== 'tight') {
+      density = density === 'wide' ? 'medium' : density === 'medium' ? 'narrow' : 'tight';
+      bar.dataset.density = density;
+    }
+  }
+  function refreshToolbarDensity() {
+    document.querySelectorAll('.resenha-tools').forEach(updateToolbarDensity);
+  }
+  function observeToolbar(bar) {
+    updateToolbarDensity(bar);
+    if (toolbarObservers.has(bar)) return;
+    const observer = new ResizeObserver(() => updateToolbarDensity(bar));
+    observer.observe(bar, { box: 'border-box' });
+    toolbarObservers.set(bar, observer);
+  }
+
+  let updateProgressUnsub = null;
+  function wireUpdateSection(host) {
+    const status = host.querySelector('.resenha-update-status');
+    const btnCheck = host.querySelector('.resenha-update-check');
+    const btnInstall = host.querySelector('.resenha-update-install');
+    const auto = host.querySelector('.resenha-autoupdate');
+    if (!updateProgressUnsub && api.onUpdateProgress) {
+      updateProgressUnsub = api.onUpdateProgress(progress => {
+        // A secao e remontada a cada abertura das Configuracoes; resolve o status vivo.
+        const live = document.querySelector('[data-resenha-settings] .resenha-update-status') || status;
+        if (!live) return;
+        if (progress?.phase === 'download' && progress.total > 0) {
+          live.textContent = 'Baixando atualização… ' + Math.round(progress.received / progress.total * 100) + '%';
+        } else if (progress?.phase === 'done') {
+          live.textContent = 'Download conferido (SHA-256 ok). Instalando…';
+        } else if (progress?.phase === 'installing') {
+          live.textContent = 'Instalando a atualização v' + (progress.version || '') + ' — o app fecha e reabre sozinho.';
+        } else if (progress?.phase === 'auto-found') {
+          live.textContent = 'Nova versão v' + (progress.latestVersion || '') + ' encontrada ao abrir: baixando em segundo plano…';
+        } else if (progress?.phase === 'auto-retry') {
+          live.textContent = 'Atualização automática: nova tentativa em instantes (' + (progress.message || 'falha de rede') + ')…';
+        } else if (progress?.phase === 'auto-error') {
+          live.textContent = 'Atualização automática falhou: ' + (progress.message || 'erro desconhecido') + '. Use "Verificar agora".';
+        }
+      });
+    }
+    auto.checked = settings?.autoUpdate !== false;
+    auto.onchange = async () => {
+      try { apply(await api.save({ autoUpdate: auto.checked })); }
+      catch (error) { toast(error.message || String(error)); auto.checked = settings?.autoUpdate !== false; }
+    };
+    async function refresh() {
+      btnCheck.disabled = true;
+      status.textContent = 'Consultando o GitHub…';
+      try {
+        const info = await api.updateCheck();
+        status.textContent = info.message || '';
+        btnInstall.hidden = !(info && !info.upToDate && !info.disabled);
+        btnInstall.textContent = info.latestVersion ? ('Baixar e instalar v' + info.latestVersion) : 'Baixar e instalar';
+        return info;
+      } catch (error) {
+        status.textContent = 'Falha ao verificar: ' + (error?.message || String(error));
+        return null;
+      } finally { btnCheck.disabled = false; }
+    }
+    btnCheck.onclick = () => { refresh(); };
+    btnInstall.onclick = async () => {
+      btnInstall.disabled = true;
+      btnCheck.disabled = true;
+      try {
+        status.textContent = 'Baixando o instalador…';
+        const down = await api.updateDownload();
+        status.textContent = 'SHA-256 conferido (' + (down.sha256 || '').slice(0, 12) + '…). Instalando v' + (down.version || '') + ' — o app vai fechar e reabrir atualizado.';
+        await api.updateInstall();
+      } catch (error) {
+        status.textContent = 'Falha na atualização: ' + (error?.message || String(error));
+        btnInstall.disabled = false;
+        btnCheck.disabled = false;
+      }
+    };
+    refresh();
+  }
+
+  // ---------------------------------------------------------------- Resenha nas Configuracoes
+  // A secao Resenha vive na aba Preferencias das Configuracoes nativas do app, com as
+  // mesmas classes e tokens das linhas nativas (settings-section / settings-row).
+  // Nao existe botao proprio nem modal de engrenagem na barra do compositor.
+  const PREFERENCES_TITLE = /^(prefer[êe]ncias|preferences)$/i;
+  const RESENHA_THEMES = [['tropa', 'Padrão'], ['aurora', 'Aurora'], ['nebula', 'Nebulosa'], ['grid', 'Grade'], ['mono', 'Monocromático']];
+  const RESENHA_SETTINGS_HTML = `
+    <h3 class="settings-section-title">Resenha Code</h3>
+    <div data-component="settings-list">
+      <div data-component="settings-row" data-align="start">
+        <div data-slot="settings-row-copy">
+          <div data-slot="settings-row-title">Atualizações</div>
+          <div data-slot="settings-row-description">Verifica o último release no GitHub, baixa o instalador, confere o SHA-256 e instala por cima. Chats, configurações e perfil ficam fora da pasta do programa e não são tocados.</div>
+          <div class="resenha-settings-status" role="status" aria-live="polite">
+            <p class="resenha-update-status">Carregando…</p>
+            <div class="resenha-settings-actions">
+              <button type="button" class="resenha-update-check">Verificar agora</button>
+              <button type="button" class="resenha-update-install" hidden>Baixar e instalar</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div data-component="settings-row">
+        <div data-slot="settings-row-copy">
+          <div data-slot="settings-row-title">Atualizar automaticamente ao abrir</div>
+          <div data-slot="settings-row-description">A cada abertura procura versão nova no GitHub; se houver, baixa, confere o SHA-256, instala e reabre o app atualizado sozinho. Desligado, só atualiza pelo botão acima.</div>
+        </div>
+        <div data-slot="settings-row-control">
+          <label data-component="switch" class="resenha-switch">
+            <input type="checkbox" data-slot="switch-input" class="resenha-autoupdate">
+            <span data-slot="switch-control"><span data-slot="switch-thumb"></span></span>
+            <span data-slot="switch-label" class="resenha-visually-hidden">Atualizar automaticamente ao abrir</span>
+          </label>
+        </div>
+      </div>
+      <div data-component="settings-row">
+        <div data-slot="settings-row-copy">
+          <div data-slot="settings-row-title">Tema do Resenha</div>
+          <div data-slot="settings-row-description">Paleta completa do app: fundo, textos, botões e destaques.</div>
+        </div>
+        <div data-slot="settings-row-control">
+          <select class="resenha-native-select resenha-theme" aria-label="Tema do Resenha"></select>
+        </div>
+      </div>
+      <div data-component="settings-row">
+        <div data-slot="settings-row-copy">
+          <div data-slot="settings-row-title">Papel de parede</div>
+          <div data-slot="settings-row-description">Imagem de fundo atrás da interface, ou o fundo escuro liso com as estrelas.</div>
+        </div>
+        <div data-slot="settings-row-control">
+          <button type="button" class="resenha-wallpaper-open">Escolher imagem…</button>
+        </div>
+      </div>
+      <div data-component="settings-row">
+        <div data-slot="settings-row-copy">
+          <div data-slot="settings-row-title">Opacidade do fundo</div>
+          <div data-slot="settings-row-description">Quanto a imagem de fundo aparece atrás da interface.</div>
+        </div>
+        <div data-slot="settings-row-control">
+          <div class="resenha-native-range-wrap"><input type="range" class="resenha-native-range resenha-opacity" min="0.05" max="1" step="0.01" aria-label="Opacidade do fundo"><output class="resenha-native-range-out resenha-opacity-out"></output></div>
+        </div>
+      </div>
+      <div data-component="settings-row">
+        <div data-slot="settings-row-copy">
+          <div data-slot="settings-row-title">Desfoque do fundo</div>
+          <div data-slot="settings-row-description">Desfoque somente na imagem de fundo (padrão 0).</div>
+        </div>
+        <div data-slot="settings-row-control">
+          <div class="resenha-native-range-wrap"><input type="range" class="resenha-native-range resenha-blur" min="0" max="16" step="1" aria-label="Desfoque do fundo"><output class="resenha-native-range-out resenha-blur-out"></output></div>
+        </div>
+      </div>
+      <div data-component="settings-row">
+        <div data-slot="settings-row-copy">
+          <div data-slot="settings-row-title">Efeitos e animações</div>
+          <div data-slot="settings-row-description">Campo de estrelas, halo de matriz sob o compositor, aura do logo e respiração da borda. Atalho: Ctrl+Alt+X.</div>
+        </div>
+        <div data-slot="settings-row-control">
+          <label data-component="switch" class="resenha-switch">
+            <input type="checkbox" data-slot="switch-input" class="resenha-fx">
+            <span data-slot="switch-control"><span data-slot="switch-thumb"></span></span>
+            <span data-slot="switch-label" class="resenha-visually-hidden">Efeitos e animações</span>
+          </label>
+        </div>
+      </div>
+      <div data-component="settings-row">
+        <div data-slot="settings-row-copy">
+          <div data-slot="settings-row-title">Sons da interface</div>
+          <div data-slot="settings-row-description">Cliques, abertura de menus e avisos. Atalho: Ctrl+Alt+S.</div>
+        </div>
+        <div data-slot="settings-row-control">
+          <label data-component="switch" class="resenha-switch">
+            <input type="checkbox" data-slot="switch-input" class="resenha-sound">
+            <span data-slot="switch-control"><span data-slot="switch-thumb"></span></span>
+            <span data-slot="switch-label" class="resenha-visually-hidden">Sons da interface</span>
+          </label>
+        </div>
+      </div>
+      <div data-component="settings-row" data-align="start">
+        <div data-slot="settings-row-copy">
+          <div data-slot="settings-row-title">Som do clique</div>
+          <div data-slot="settings-row-description">Escolhe um áudio do PC para cliques, abertura de menus e avisos (MP3, WAV, OGG, M4A, AAC, FLAC, OPUS ou WEBM, até 8 MB). Hover e latido continuam os do Resenha.</div>
+          <div class="resenha-sound-status"><span class="resenha-sound-name">Padrão do Resenha</span></div>
+        </div>
+        <div data-slot="settings-row-control">
+          <div class="resenha-sound-actions">
+            <button type="button" class="resenha-sound-choose">Escolher som…</button>
+            <button type="button" class="resenha-sound-clear" hidden>Usar padrão</button>
+          </div>
+        </div>
+      </div>
+      <div data-component="settings-row">
+        <div data-slot="settings-row-copy">
+          <div data-slot="settings-row-title">Habilidades</div>
+          <div data-slot="settings-row-description">Biblioteca completa de skills da instalação e do usuário.</div>
+        </div>
+        <div data-slot="settings-row-control">
+          <button type="button" class="resenha-skills-open">Abrir biblioteca</button>
+        </div>
+      </div>
+    </div>`;
+
+  function syncResenhaSwitch(input) {
+    const sw = input?.closest('[data-component="switch"]');
+    if (sw) sw.toggleAttribute('data-checked', !!input.checked);
+  }
+
+  // Som de clique personalizado: o main guarda o arquivo no perfil e devolve um data URL.
+  // resenha-motion.js e um script defer posterior; se o payload chegar antes dele existir,
+  // fica pendente e e aplicado no primeiro flush com ResenhaMotion disponivel.
+  let clickSoundPending = null;
+  let clickSoundToken = 0;
+  let clickSoundBooted = false;
+
+  function motionReady() {
+    return !!(window.ResenhaMotion && typeof window.ResenhaMotion.setClickSound === 'function');
+  }
+
+  function pushClickSound(payload) {
+    clickSoundPending = payload;
+    if (!motionReady()) return false;
+    window.ResenhaMotion.setClickSound(payload);
+    clickSoundPending = null;
+    return true;
+  }
+
+  function flushClickSound() {
+    if (clickSoundPending && motionReady()) {
+      window.ResenhaMotion.setClickSound(clickSoundPending);
+      clickSoundPending = null;
+    }
+  }
+
+  function hydrateClickSound() {
+    if (clickSoundBooted || !motionReady() || typeof api.soundGet !== 'function') return;
+    clickSoundBooted = true;
+    const token = clickSoundToken;
+    api.soundGet().then(result => {
+      if (token !== clickSoundToken) return;
+      if (result && result.dataUrl) pushClickSound({ src: result.dataUrl, name: result.name || '' });
+    }).catch(() => {});
+  }
+
+  let motionPoll = 0;
+  function waitForMotion() {
+    if (motionReady()) { hydrateClickSound(); return; }
+    if (++motionPoll > 150) return;
+    setTimeout(waitForMotion, 40);
+  }
+
+  function refreshResenhaSettings() {
+    document.querySelectorAll('[data-resenha-settings]').forEach(section => {
+      const theme = section.querySelector('.resenha-theme');
+      if (theme && document.activeElement !== theme) {
+        theme.value = RESENHA_THEMES.some(([id]) => id === settings?.background) ? settings.background : 'tropa';
+      }
+      const opacity = section.querySelector('.resenha-opacity');
+      const opacityOut = section.querySelector('.resenha-opacity-out');
+      if (opacity && document.activeElement !== opacity) opacity.value = String(settings?.opacity ?? 0.72);
+      if (opacity && opacityOut) opacityOut.textContent = Math.round(Number(opacity.value) * 100) + '%';
+      const blur = section.querySelector('.resenha-blur');
+      const blurOut = section.querySelector('.resenha-blur-out');
+      if (blur && document.activeElement !== blur) blur.value = String(settings?.blur ?? 0);
+      if (blur && blurOut) blurOut.textContent = blur.value + ' px';
+      const auto = section.querySelector('.resenha-autoupdate');
+      if (auto) { auto.checked = settings?.autoUpdate !== false; syncResenhaSwitch(auto); }
+      const fx = section.querySelector('.resenha-fx');
+      if (fx) { fx.checked = window.ResenhaMotion ? !!window.ResenhaMotion.fx : true; syncResenhaSwitch(fx); }
+      const sound = section.querySelector('.resenha-sound');
+      if (sound) { sound.checked = window.ResenhaMotion ? !!window.ResenhaMotion.sounds : true; syncResenhaSwitch(sound); }
+      const soundName = section.querySelector('.resenha-sound-name');
+      const soundClear = section.querySelector('.resenha-sound-clear');
+      const hasClickSound = !!(settings && settings.clickSound);
+      if (soundName) {
+        const label = hasClickSound ? (settings.clickSoundName || 'Som personalizado') : 'Padrão do Resenha';
+        if (soundName.textContent !== label) soundName.textContent = label;
+      }
+      if (soundClear && soundClear.hidden === hasClickSound) soundClear.hidden = !hasClickSound;
+    });
+  }
+
+  function wireResenhaSettings(section) {
+    wireUpdateSection(section);
+
+    const theme = section.querySelector('.resenha-theme');
+    for (const [id, name] of RESENHA_THEMES) {
+      const option = document.createElement('option');
+      option.value = id;
+      option.textContent = name;
+      theme.append(option);
+    }
+    theme.onchange = async () => {
+      theme.disabled = true;
+      try { apply(await api.save({ background: theme.value })); }
+      catch (error) { theme.value = settings?.background || 'tropa'; toast(error.message || String(error)); }
+      finally { theme.disabled = false; }
+    };
+
+    section.querySelector('.resenha-wallpaper-open').onclick = () => openWallpaperModal();
+
+    const opacity = section.querySelector('.resenha-opacity');
+    const opacityOut = section.querySelector('.resenha-opacity-out');
+    const blur = section.querySelector('.resenha-blur');
+    const blurOut = section.querySelector('.resenha-blur-out');
+    opacity.oninput = () => {
+      opacityOut.textContent = Math.round(Number(opacity.value) * 100) + '%';
+      apply({ ...(settings || {}), opacity: Number(opacity.value) });
+    };
+    blur.oninput = () => {
+      blurOut.textContent = blur.value + ' px';
+      apply({ ...(settings || {}), blur: Number(blur.value) });
+    };
+    opacity.onchange = async () => { try { apply(await api.save({ opacity: Number(opacity.value) })); } catch (error) { toast(error.message || String(error)); } };
+    blur.onchange = async () => { try { apply(await api.save({ blur: Number(blur.value) })); } catch (error) { toast(error.message || String(error)); } };
+
+    const fx = section.querySelector('.resenha-fx');
+    fx.onchange = () => {
+      syncResenhaSwitch(fx);
+      if (window.ResenhaMotion) window.ResenhaMotion.setFx(fx.checked);
+    };
+    const sound = section.querySelector('.resenha-sound');
+    sound.onchange = () => {
+      syncResenhaSwitch(sound);
+      if (window.ResenhaMotion) window.ResenhaMotion.setSounds(sound.checked);
+    };
+    const soundChoose = section.querySelector('.resenha-sound-choose');
+    const soundClear = section.querySelector('.resenha-sound-clear');
+    soundChoose.onclick = async () => {
+      soundChoose.disabled = true;
+      try {
+        const result = await api.soundChoose();
+        if (!result || result.canceled) return;
+        clickSoundToken++;
+        clickSoundBooted = true;
+        if (result.settings) apply(result.settings);
+        pushClickSound({ src: result.dataUrl || '', name: result.name || '' });
+        refreshResenhaSettings();
+        toast(result.name ? 'Som do clique: ' + result.name : 'Som do clique definido.');
+      } catch (error) {
+        toast('Não foi possível usar esse som: ' + (error?.message || String(error)));
+      } finally { soundChoose.disabled = false; }
+    };
+    soundClear.onclick = async () => {
+      soundClear.disabled = true;
+      try {
+        const result = await api.soundClear();
+        clickSoundToken++;
+        clickSoundBooted = true;
+        if (result?.settings) apply(result.settings);
+        pushClickSound({ src: '', name: '' });
+        refreshResenhaSettings();
+        toast('Som do clique voltou ao padrão.');
+      } catch (error) {
+        toast('Não foi possível restaurar o som: ' + (error?.message || String(error)));
+      } finally { soundClear.disabled = false; }
+    };
+    const auto = section.querySelector('.resenha-autoupdate');
+    auto.addEventListener('change', () => syncResenhaSwitch(auto));
+
+    section.querySelector('.resenha-skills-open').onclick = () => openSkillsModal();
+
+    refreshResenhaSettings();
+  }
+
+  function mountNativeSettings() {
+    for (const panel of document.querySelectorAll('.settings-panel')) {
+      if (panel.hidden) continue;
+      const title = panel.querySelector('.settings-tab-title');
+      if (!title || !PREFERENCES_TITLE.test((title.textContent || '').trim())) continue;
+      if (panel.querySelector('[data-resenha-settings]')) continue;
+      const body = panel.querySelector('.settings-tab-body');
+      if (!body) continue;
+      const section = document.createElement('section');
+      section.className = 'settings-section resenha-settings-section';
+      section.setAttribute('data-resenha-settings', '');
+      section.innerHTML = RESENHA_SETTINGS_HTML;
+      body.append(section);
+      wireResenhaSettings(section);
+    }
+  }
+
+  // ---------------------------------------------------------------- Extensoes (Habilidades, Plug-ins, MCP)
+  // A tela nativa so lista as poucas skills que o servidor conhece; a biblioteca do Resenha
+  // vive em runtime/defaults/skills + perfil/skills. O bloco abaixo injeta a lista completa
+  // na aba Habilidades com as mesmas classes das linhas nativas, e um botao no cabecalho da
+  // pagina abre a pasta certa conforme a subaba ativa (MCP / Plug-ins / Habilidades).
+  const EXT_FOLDER_TABS = [
+    { target: 'mcp', label: 'Abrir pasta do MCP', test: /^mcp$/i },
+    { target: 'plugins', label: 'Abrir pasta de plug-ins', test: /^(plugins?|plug-ins?)$/i },
+    { target: 'skills-install', label: 'Abrir pasta de habilidades', test: /^(habilidades|skills)$/i }
+  ];
+  const EXT_SKILLS_PAGE = 120;
+  const extSkills = { status: 'idle', list: [], error: '', query: '', limit: EXT_SKILLS_PAGE, sig: '' };
+
+  function extTabsRoot() {
+    return document.querySelector('.settings-extensions-tabs');
+  }
+
+  function extFolderButton(actions) {
+    let btn = actions.querySelector('.resenha-ext-folder');
+    if (btn) return btn;
+    btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'resenha-ext-folder';
+    btn.addEventListener('click', async () => {
+      const target = btn.dataset.target || '';
+      if (!target) return;
+      btn.disabled = true;
+      try {
+        const result = await api.extFolder(target);
+        if (result && result.opened === false) toast('Não foi possível abrir a pasta: ' + (result.error || 'erro desconhecido'));
+      } catch (error) {
+        toast('Não foi possível abrir a pasta: ' + (error?.message || String(error)));
+      } finally { btn.disabled = false; }
+    });
+    actions.append(btn);
+    return btn;
+  }
+
+  function loadExtSkills(force) {
+    if (extSkills.status === 'loading') return;
+    if (extSkills.status === 'ready' && !force) return;
+    if (typeof api.skillsList !== 'function') return;
+    extSkills.status = 'loading';
+    extSkills.error = '';
+    api.skillsList().then(result => {
+      extSkills.list = Array.isArray(result?.skills) ? result.skills.slice() : [];
+      extSkills.status = 'ready';
+      extSkills.sig = '';
+      document.querySelectorAll('.resenha-ext-skills').forEach(renderExtSkills);
+    }).catch(error => {
+      extSkills.status = 'error';
+      extSkills.error = error?.message || String(error);
+      extSkills.sig = '';
+      document.querySelectorAll('.resenha-ext-skills').forEach(renderExtSkills);
+    });
+  }
+
+  function filteredExtSkills() {
+    const query = extSkills.query.trim().toLowerCase();
+    if (!query) return extSkills.list;
+    return extSkills.list.filter(skill => ((skill.name || '') + ' ' + (skill.id || '') + ' ' + (skill.description || '')).toLowerCase().includes(query));
+  }
+
+  function extSkillIcon() {
+    const icon = document.createElement('span');
+    icon.className = 'resenha-ext-skill-icon';
+    icon.setAttribute('aria-hidden', 'true');
+    icon.innerHTML = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2.5h5l3 3v8H4z"/><path d="M9 2.5v3h3"/></svg>';
+    return icon;
+  }
+
+  async function openExtSkill(skill, btn) {
+    btn.disabled = true;
+    try {
+      const result = await api.skillsOpen({ id: skill.id });
+      if (result && result.opened === false) toast('Não foi possível abrir a habilidade: ' + (result.error || 'erro desconhecido'));
+    } catch (error) {
+      toast('Não foi possível abrir a habilidade: ' + (error?.message || String(error)));
+    } finally { btn.disabled = false; }
+  }
+
+  async function openExtSkillFolder(skill, btn) {
+    btn.disabled = true;
+    try {
+      const result = await api.skillsFolder({ target: skill.id });
+      if (result && result.opened === false) toast('Não foi possível abrir a pasta: ' + (result.error || 'erro desconhecido'));
+    } catch (error) {
+      toast('Não foi possível abrir a pasta: ' + (error?.message || String(error)));
+    } finally { btn.disabled = false; }
+  }
+
+  function renderExtSkills(block) {
+    const listEl = block.querySelector('.resenha-ext-list');
+    const countEl = block.querySelector('.resenha-ext-skills-count');
+    const moreEl = block.querySelector('.resenha-ext-more');
+    if (!listEl || !countEl || !moreEl) return;
+    if (extSkills.status === 'error') {
+      const sig = 'error:' + extSkills.error;
+      if (extSkills.sig !== sig) {
+        extSkills.sig = sig;
+        listEl.replaceChildren();
+        const err = document.createElement('div');
+        err.className = 'resenha-ext-empty';
+        err.textContent = 'Não foi possível ler a biblioteca: ' + extSkills.error;
+        listEl.append(err);
+      }
+      if (countEl.textContent !== 'falhou') countEl.textContent = 'falhou';
+      if (!moreEl.hidden) moreEl.hidden = true;
+      return;
+    }
+    if (extSkills.status !== 'ready') {
+      if (countEl.textContent !== 'Carregando…') countEl.textContent = 'Carregando…';
+      return;
+    }
+    const filtered = filteredExtSkills();
+    const shown = filtered.slice(0, extSkills.limit);
+    const countText = filtered.length === extSkills.list.length
+      ? extSkills.list.length + ' habilidades'
+      : filtered.length + ' de ' + extSkills.list.length;
+    if (countEl.textContent !== countText) countEl.textContent = countText;
+    const moreHidden = filtered.length <= shown.length;
+    if (moreEl.hidden !== moreHidden) moreEl.hidden = moreHidden;
+    if (!moreHidden) {
+      const moreText = 'Mostrar mais (' + (filtered.length - shown.length) + ')';
+      if (moreEl.textContent !== moreText) moreEl.textContent = moreText;
+    }
+    const sig = [extSkills.query.trim().toLowerCase(), extSkills.limit, extSkills.list.length, filtered.length].join('|');
+    if (extSkills.sig === sig) return;
+    extSkills.sig = sig;
+    listEl.replaceChildren();
+    if (!shown.length) {
+      const empty = document.createElement('div');
+      empty.className = 'resenha-ext-empty';
+      empty.textContent = extSkills.list.length ? 'Nenhuma habilidade encontrada para "' + extSkills.query.trim() + '".' : 'Nenhuma habilidade instalada.';
+      listEl.append(empty);
+      return;
+    }
+    const frag = document.createDocumentFragment();
+    for (const skill of shown) {
+      const row = document.createElement('div');
+      row.className = 'settings-extension-row resenha-ext-skill-row';
+      if (skill.description) row.title = skill.description;
+      const lead = document.createElement('div');
+      lead.className = 'settings-extension-lead';
+      const name = document.createElement('span');
+      name.className = 'settings-extension-name truncate';
+      name.textContent = skill.name || skill.id || 'skill';
+      lead.append(extSkillIcon(), name);
+      const trailing = document.createElement('div');
+      trailing.className = 'settings-extension-trailing resenha-ext-row-actions';
+      const source = document.createElement('span');
+      source.className = 'resenha-ext-source';
+      source.textContent = skill.source === 'config' ? 'usuário' : 'instalação';
+      const open = document.createElement('button');
+      open.type = 'button';
+      open.className = 'resenha-ext-row-btn';
+      open.textContent = 'Abrir';
+      open.title = 'Abrir o SKILL.md desta habilidade';
+      open.onclick = () => openExtSkill(skill, open);
+      const folder = document.createElement('button');
+      folder.type = 'button';
+      folder.className = 'resenha-ext-row-btn';
+      folder.textContent = 'Pasta';
+      folder.title = 'Abrir a pasta desta habilidade';
+      folder.onclick = () => openExtSkillFolder(skill, folder);
+      trailing.append(source, open, folder);
+      row.append(lead, trailing);
+      frag.append(row);
+    }
+    listEl.append(frag);
+  }
+
+  function wireExtSkillsBlock(block) {
+    const input = block.querySelector('.resenha-ext-search-input');
+    input.addEventListener('input', () => {
+      extSkills.query = input.value || '';
+      extSkills.limit = EXT_SKILLS_PAGE;
+      renderExtSkills(block);
+    });
+    block.querySelectorAll('.resenha-ext-folder-btn').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const target = btn.dataset.target || 'skills-install';
+        btn.disabled = true;
+        try {
+          const result = await api.skillsFolder({ target });
+          if (result && result.opened === false) toast('Não foi possível abrir a pasta: ' + (result.error || 'erro desconhecido'));
+        } catch (error) {
+          toast('Não foi possível abrir a pasta: ' + (error?.message || String(error)));
+        } finally { btn.disabled = false; }
+      });
+    });
+    block.querySelector('.resenha-ext-more').addEventListener('click', () => {
+      extSkills.limit += EXT_SKILLS_PAGE;
+      renderExtSkills(block);
+    });
+  }
+
+  function createExtSkillsBlock() {
+    const block = document.createElement('div');
+    block.className = 'resenha-ext-skills';
+    block.innerHTML = `
+      <div class="resenha-ext-skills-head">
+        <span class="settings-extension-heading text-13-medium">Resenha Code · Biblioteca de habilidades</span>
+        <span class="resenha-ext-skills-count text-13-regular">Carregando…</span>
+      </div>
+      <div class="resenha-ext-skills-tools">
+        <div class="resenha-ext-search"><input type="search" class="resenha-ext-search-input" placeholder="Buscar habilidade…" aria-label="Buscar habilidade" autocomplete="off" spellcheck="false"></div>
+        <button type="button" class="resenha-ext-folder-btn" data-target="skills-install">Pasta da instalação</button>
+        <button type="button" class="resenha-ext-folder-btn" data-target="skills-config">Pasta do usuário</button>
+      </div>
+      <div data-component="settings-list" data-variant="catalog" class="resenha-ext-list"></div>
+      <div class="resenha-ext-skills-foot"><button type="button" class="resenha-ext-more" hidden>Mostrar mais</button></div>`;
+    wireExtSkillsBlock(block);
+    return block;
+  }
+
+  function watchExtTabs(root) {
+    if (root.dataset.resenhaExtWatch === '1') return;
+    root.dataset.resenhaExtWatch = '1';
+    // O observer geral so ve childList/characterData; a troca de subaba nativa muda
+    // aria-selected/hidden por atributo, entao o botao de pasta precisa deste gatilho proprio.
+    const refresh = () => requestAnimationFrame(() => mountExtensions());
+    root.addEventListener('click', refresh, true);
+    root.addEventListener('keydown', event => {
+      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight' || event.key === 'Home' || event.key === 'End') refresh();
+    }, true);
+    new MutationObserver(refresh).observe(root, { attributes: true, subtree: true, attributeFilter: ['aria-selected', 'hidden', 'data-state'] });
+  }
+
+  function mountExtensions() {
+    const root = extTabsRoot();
+    if (!root) return;
+    watchExtTabs(root);
+    const triggers = Array.from(root.querySelectorAll('[role="tab"]'));
+    const activeTrigger = triggers.find(t => t.getAttribute('aria-selected') === 'true');
+    const activeLabel = (activeTrigger?.textContent || '').trim();
+    const folderTab = EXT_FOLDER_TABS.find(tab => tab.test.test(activeLabel)) || null;
+
+    // Botao de pasta no cabecalho da pagina Extensoes, seguindo a subaba ativa.
+    let actions = null;
+    let page = root.parentElement;
+    for (let depth = 0; page && depth < 8 && !actions; depth++, page = page.parentElement) {
+      actions = page.querySelector('.settings-tab-header-actions');
+    }
+    if (actions) {
+      const btn = extFolderButton(actions);
+      if (folderTab) {
+        if (btn.dataset.target !== folderTab.target) btn.dataset.target = folderTab.target;
+        if (btn.textContent !== folderTab.label) btn.textContent = folderTab.label;
+        if (btn.hidden) btn.hidden = false;
+      } else if (!btn.hidden) {
+        btn.hidden = true;
+      }
+    }
+
+    // Biblioteca completa dentro do painel de Habilidades.
+    const link = root.querySelector('a[href*="docs/skills"], .settings-extension-link[href*="skills"]');
+    const section = link ? link.closest('.settings-section') : null;
+    if (!section) return;
+    let block = section.querySelector('.resenha-ext-skills');
+    if (!block) {
+      block = createExtSkillsBlock();
+      section.append(block);
+      loadExtSkills(false);
+    }
+    renderExtSkills(block);
+  }
+
+  // ---------------------------------------------------------------- Menu do hamburguer
+  // Mantem so o essencial: Recarregar, Reiniciar, Arquivo > Configuracoes e Ajuda > Exportar logs.
+  // O restante (Editar, Visualizar, Ir, Janela, Nova sessao, Nova janela, Fechar janela) some.
+  const MENU_ROOT_HIDE = /^(editar|visualizar|ir|janela|edit|view|go|window)$/i;
+  const MENU_FILE_KEEP = /^(configura[çc][õo]es|settings)$/i;
+  const MENU_HELP_KEEP = /^(exportar logs|export logs|export debug logs)/i;
+
+  function menuItemLabel(item) {
+    const content = item.querySelector('[data-slot="menu-v2-item-content"]');
+    return ((content || item).textContent || '').replace(/\s+/g, ' ').trim();
+  }
+
+  function hideMenuNode(el) {
+    if (!el || el.dataset.resenhaMenuHidden === '1') return;
+    el.dataset.resenhaMenuHidden = '1';
+    el.style.setProperty('display', 'none', 'important');
+  }
+
+  function resenhaMenuItem(id, label, action) {
+    const item = document.createElement('div');
+    item.setAttribute('data-component', 'menu-v2-item');
+    item.setAttribute('data-resenha-menu-item', id);
+    item.setAttribute('role', 'menuitem');
+    item.setAttribute('tabindex', '0');
+    const content = document.createElement('span');
+    content.setAttribute('data-slot', 'menu-v2-item-content');
+    content.textContent = label;
+    item.append(content);
+    const on = () => item.setAttribute('data-highlighted', '');
+    const off = () => item.removeAttribute('data-highlighted');
+    item.addEventListener('mouseenter', on);
+    item.addEventListener('mouseleave', off);
+    item.addEventListener('focus', on);
+    item.addEventListener('blur', off);
+    item.addEventListener('click', action);
+    item.addEventListener('keydown', event => {
+      if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); action(); }
+    });
+    return item;
+  }
+
+  function pruneDesktopMenu() {
+    const root = document.querySelector('[data-component="menu-v2-content"].desktop-app-menu:not(.desktop-app-menu-sub)');
+    if (!root) return;
+    const isOurs = el => el.hasAttribute('data-resenha-menu-item');
+
+    // Submenus: Arquivo > so Configuracoes; Ajuda > so Exportar logs; qualquer outro esvazia.
+    document.querySelectorAll('.desktop-app-menu-sub').forEach(menu => {
+      const items = Array.from(menu.querySelectorAll('[data-component="menu-v2-item"]')).filter(el => !isOurs(el));
+      const keep = items.find(el => MENU_FILE_KEEP.test(menuItemLabel(el))) || items.find(el => MENU_HELP_KEEP.test(menuItemLabel(el))) || null;
+      for (const el of items) {
+        if (el !== keep) hideMenuNode(el);
+      }
+      menu.querySelectorAll('[data-slot="menu-v2-separator"]').forEach(hideMenuNode);
+    });
+
+    // Raiz: some Editar/Visualizar/Ir/Janela; localiza Arquivo para inserir os itens proprios antes.
+    const rootItems = Array.from(root.querySelectorAll('[data-component="menu-v2-item"]')).filter(el => !isOurs(el));
+    let arquivo = null;
+    for (const el of rootItems) {
+      if (!el.querySelector('[data-slot="menu-v2-item-chevron"]')) continue;
+      const label = menuItemLabel(el);
+      if (MENU_ROOT_HIDE.test(label)) hideMenuNode(el);
+      else if (/^(arquivo|file)$/i.test(label)) arquivo = el;
+    }
+    root.querySelectorAll('[data-slot="menu-v2-separator"]').forEach(hideMenuNode);
+
+    if (arquivo && !root.querySelector('[data-resenha-menu-item]')) {
+      const reload = resenhaMenuItem('reload', 'Recarregar', () => { location.reload(); });
+      const relaunch = resenhaMenuItem('relaunch', 'Reiniciar', () => {
+        if (relaunch.dataset.busy === '1') return;
+        relaunch.dataset.busy = '1';
+        Promise.resolve(typeof api.relaunch === 'function' ? api.relaunch() : null)
+          .catch(error => { relaunch.dataset.busy = '0'; toast('Não foi possível reiniciar: ' + (error?.message || String(error))); });
+      });
+      const sep = document.createElement('div');
+      sep.className = 'resenha-menu-sep';
+      sep.setAttribute('role', 'separator');
+      arquivo.parentElement.insertBefore(reload, arquivo);
+      arquivo.parentElement.insertBefore(relaunch, arquivo);
+      arquivo.parentElement.insertBefore(sep, arquivo);
+    }
+  }
+
+  // ---------------------------------------------------------------- Colagem de imagem no compositor
+  // Alguns apps colocam a imagem no clipboard como data URL ou base64 dentro de text/plain
+  // (as vezes junto com text/html). O editor nativo so le text/plain e despeja a base64
+  // inteira no chat. Aqui esse texto vira File e e reentregue ao handler nativo como um
+  // paste de arquivo, que o anexo do compositor ja sabe tratar.
+  const PASTE_IMAGE_DATA_URL = /^data:(image\/(?:png|jpe?g|gif|webp|bmp|avif));base64,([\s\S]+)$/i;
+  const syntheticPastes = new WeakSet();
+
+  function imageMimeFromBase64(clean) {
+    if (clean.startsWith('iVBORw0KGgo')) return 'image/png';
+    if (clean.startsWith('/9j/')) return 'image/jpeg';
+    if (clean.startsWith('R0lGOD')) return 'image/gif';
+    if (clean.startsWith('UklGR')) return 'image/webp';
+    if (/^Qk[0-9A-Za-z]/.test(clean)) return 'image/bmp';
+    return '';
+  }
+
+  function dataUrlToImageFile(dataUrl) {
+    const match = PASTE_IMAGE_DATA_URL.exec(String(dataUrl || '').trim());
+    if (!match) return null;
+    const mime = match[1].toLowerCase();
+    const clean = match[2].replace(/\s+/g, '');
+    if (clean.length < 64 || clean.length > 30000000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(clean)) return null;
+    let bytes;
+    try {
+      const bin = atob(clean);
+      bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    } catch { return null; }
+    if (bytes.length < 32) return null;
+    const ext = mime === 'image/jpeg' ? 'jpg' : mime.slice(6);
+    const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);
+    try { return new File([bytes], 'imagem-colada-' + stamp + '.' + ext, { type: mime }); }
+    catch { return null; }
+  }
+
+  function imageFileFromClipboard(cd) {
+    if (!cd) return null;
+    try {
+      if (Array.from(cd.items || []).some(item => item.kind === 'file')) return null;
+    } catch {}
+    let plain = '';
+    let html = '';
+    try { plain = String(cd.getData('text/plain') || '').trim(); } catch {}
+    try { html = String(cd.getData('text/html') || ''); } catch {}
+    if (plain && PASTE_IMAGE_DATA_URL.test(plain)) {
+      const file = dataUrlToImageFile(plain);
+      if (file) return file;
+    }
+    if (plain && plain.length >= 128 && plain.length <= 30000000 && /^[A-Za-z0-9+/=\s]+$/.test(plain)) {
+      const clean = plain.replace(/\s+/g, '');
+      const mime = imageMimeFromBase64(clean);
+      if (mime) {
+        const file = dataUrlToImageFile('data:' + mime + ';base64,' + clean);
+        if (file) return file;
+      }
+    }
+    if (html) {
+      const match = /<img\b[^>]*\bsrc\s*=\s*["'](data:image\/[^"']+)["']/i.exec(html);
+      if (match) {
+        const file = dataUrlToImageFile(match[1].replace(/&amp;/g, '&'));
+        if (file) return file;
+      }
+    }
+    return null;
+  }
+
+  function dispatchImagePaste(editor, file) {
+    const dt = new DataTransfer();
+    dt.items.add(file);
+    try {
+      const pasted = new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true });
+      if (pasted.clipboardData) {
+        syntheticPastes.add(pasted);
+        editor.dispatchEvent(pasted);
+        if (pasted.defaultPrevented) return true;
+      }
+    } catch {}
+    try {
+      const dropped = new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true });
+      syntheticPastes.add(dropped);
+      editor.dispatchEvent(dropped);
+      return true;
+    } catch { return false; }
+  }
+
+  document.addEventListener('paste', event => {
+    if (syntheticPastes.has(event)) return;
+    const target = event.target instanceof Element ? event.target.closest('[data-component="composer-editor"]') : null;
+    if (!target) return;
+    const file = imageFileFromClipboard(event.clipboardData);
+    if (!file) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    event.stopPropagation();
+    if (!dispatchImagePaste(target, file)) toast('Não foi possível anexar a imagem colada.');
+  }, true);
+
+  // O fluxo automatico roda no main (resenha-updates.js): ao abrir, procura release novo,
+  // baixa, confere o SHA-256, instala e reabre o app. Aqui so ouvimos o progresso e avisamos.
+  let startupUpdateChecked = false;
+  let startupAutoToast = '';
+  function checkUpdateOnStartup() {
+    if (startupUpdateChecked) return;
+    startupUpdateChecked = true;
+    if (!api.onUpdateProgress) return;
+    api.onUpdateProgress(progress => {
+      const phase = progress?.phase;
+      if (!phase || (!String(phase).startsWith('auto') && phase !== 'installing')) return;
+      if (phase === 'auto-found') {
+        const key = 'found:' + (progress.latestVersion || '');
+        if (startupAutoToast === key) return;
+        startupAutoToast = key;
+        const version = progress.latestVersion ? ' v' + progress.latestVersion : '';
+        toast('Atualização' + version + ' encontrada. Baixando e instalando em segundo plano — o app reabre atualizado.', 14000);
+      } else if (phase === 'installing') {
+        toast('Instalando a atualização v' + (progress.version || '') + '. O app vai fechar e reabrir sozinho.', 8000);
+      } else if (phase === 'auto-error') {
+        toast('Atualização automática falhou: ' + (progress.message || 'erro desconhecido') + '. Tente de novo em Configurações → Preferências.', 14000);
+      }
+    });
+  }
+
+  function wire(bar) {
+    // Rotacionar, auto-rotação e internet normal ficam na barrinha do compositor. O botão Rede também.
+    bar.querySelectorAll('.resenha-rotate').forEach(b => { b.onclick = rotateWarp; });
+    bar.querySelectorAll('.resenha-system').forEach(b => { b.onclick = useSystem; });
+    bar.querySelectorAll('.resenha-autowarp').forEach(b => { b.onclick = toggleAutoWarp; });
+    bar.querySelectorAll('.resenha-jailbreak').forEach(b => { b.onclick = e => createJailbreak(e.currentTarget); });
+    bar.querySelectorAll('.resenha-improve').forEach(b => { b.onclick = e => improve(bar, e.currentTarget); });
+    bar.querySelectorAll('.resenha-jailbreak-lib').forEach(b => { b.onclick = () => openJailbreakModal(); });
+    bar.querySelectorAll('.resenha-undo').forEach(b => {
+      b.onclick = () => {
+        const editor = editorFor(bar);
+        if (original && original.editor === editor) {
+          replace(editor, original.text);
+          original = undefined;
+          bar.querySelectorAll('.resenha-undo').forEach(u => { u.hidden = true; });
+          toast('Texto original restaurado.');
+        }
+      };
+    });
+  }
+
+  function mountWordmark() {
+    for (const host of document.querySelectorAll('[data-component="new-session-wordmark"]')) {
+      if (host.querySelector('.resenha-wordmark')) continue;
+      const mark = document.createElement('div');
+      mark.className = 'resenha-wordmark';
+      mark.setAttribute('aria-hidden', 'true');
+      mark.innerHTML = '<span class="resenha-wordmark-mark">R</span><span class="resenha-wordmark-name">RESENHA</span><span class="resenha-wordmark-code">CODE</span>';
+      host.append(mark);
+    }
+  }
+
+  function mount() {
+    mountWordmark();
+    mountNet();
+    refreshToolbarDensity();
+    for (const composer of document.querySelectorAll('[data-component="composer"]')) {
+      if (composer.querySelector('.resenha-tools')) continue;
+      const bar = document.createElement('div');
+      bar.className = 'resenha-tools';
+      bar.setAttribute('role', 'toolbar');
+      bar.setAttribute('aria-label', 'Resenha Code');
+      bar.innerHTML = `
+        <span class="resenha-proxy" title="Estado da rede (WARP/Tor)">…</span>
+        <button type="button" class="resenha-rotate" title="Rotacionar o IP pelo método escolhido no botão Rede (na barra)">Rotacionar IP</button>
+        <button type="button" class="resenha-autowarp" aria-pressed="false" title="Auto-rotação: ao aparecer a mensagem de limite grátis no chat, troca o IP pelo método escolhido e envia a continuação">Auto-rotação</button>
+        <button type="button" class="resenha-system" title="Voltar à conexão normal do computador (sem WARP/Tor/VPN)">Internet normal</button>
+        <button type="button" class="resenha-jailbreak" title="Cria uma conversa nova com a skill jailbreak-creator-v12: entrevista curta com persona, apelido e nível de agressividade personalizados">Criar Jailbreak</button>
+        <button type="button" class="resenha-improve" title="Reescreve o prompt do compositor: usa o modelo conectado e cai para organização local se a IA falhar">+ Melhorar</button>
+        <button type="button" class="resenha-undo" hidden title="Restaurar o texto original">Desfazer</button>
+        <button type="button" class="resenha-jailbreak-lib" data-active="false" title="Biblioteca de jailbreaks do projeto e colar texto">Jailbreak</button>
+`;
+      composer.prepend(bar);
+      if (netPill) { netPill.hidden = false; bar.append(netPill); }
+      observeToolbar(bar);
+      wire(bar);
+      applyAutoWarpButtons();
+      if (settings) apply(settings);
+    }
+    mountMic();
+    mountNativeSettings();
+    mountExtensions();
+    pruneDesktopMenu();
+    flushClickSound();
+    warpStatusIfNeeded();
+  }
+
+  let warpTick = 0;
+  function warpStatusIfNeeded() {
+    if (Date.now() - warpTick < 15000) return;
+    warpTick = Date.now();
+    warpStatus();
+  }
+
+  const wallpaper = document.createElement('div');
+  wallpaper.id = 'resenha-wallpaper';
+  wallpaper.setAttribute('aria-hidden', 'true');
+  const shade = document.createElement('div');
+  shade.id = 'resenha-shade';
+  shade.setAttribute('aria-hidden', 'true');
+  document.body.append(wallpaper, shade);
+  // O campo de estrelas e o halo de matriz vem da camada resenha-motion.js.
+
+  let scheduled = false;
+  // Pausa o observer durante o mount: escritas do proprio mount nao reagendam o loop.
+  let mountObserver = null;
+  const mountNow = () => {
+    if (!scheduled) return;
+    scheduled = false;
+    if (mountObserver) mountObserver.disconnect();
+    try { mount(); } finally { if (mountObserver) mountObserver.observe(document.body, { childList: true, subtree: true, characterData: true }); }
+  };
+  mountObserver = new MutationObserver(() => {
+    if (scheduled) return;
+    scheduled = true;
+    // rAF da prioridade ao frame; o timer cobre janela oculta/minimizada, onde o rAF fica pausado.
+    requestAnimationFrame(mountNow);
+    setTimeout(mountNow, 120);
+    scheduleAutoWarpCheck();
+  });
+  mountObserver.observe(document.body, { childList: true, subtree: true, characterData: true });
+
+  mount();
+  api.get().then(value => { apply(value); checkUpdateOnStartup(); }).catch(error => toast(error.message || String(error)));
+  api.autoWarpGet?.().then(value => { applyAutoWarp(!!value?.enabled, value); if (autoWarpEnabled) scheduleAutoWarpCheck(800); }).catch(() => {});
+  waitForMotion();
+  setInterval(warpStatus, 15000);
+  setInterval(checkAutoWarp, 5000);
+
+  window.addEventListener('error', event => { console.error('[Resenha] erro na página:', event.message); });
+})();

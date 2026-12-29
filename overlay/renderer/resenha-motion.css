@@ -1,0 +1,175 @@
+/* Resenha Motion — camada de animação e presença visual do Resenha Code.
+   Carregado depois de resenha-custom.css: mesma especificidade vence pelo ordem.
+   Tudo desliga com html[data-am="off"] ou prefers-reduced-motion: reduce. */
+
+:root {
+  --am-ease: cubic-bezier(.22, 1, .36, 1);
+  --am-bounce: cubic-bezier(.34, 1.56, .64, 1);
+  --am-glow-white: rgba(255, 255, 255, .55);
+  --am-glow-soft: rgba(170, 205, 255, .22);
+}
+
+/* ---------- Keyframes ---------- */
+@keyframes am-pop-in {
+  0% { opacity: 0; transform: translateY(6px) scale(.96); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes am-dialog-in {
+  0% { opacity: 0; transform: translateY(12px) scale(.965); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes am-msg-in {
+  0% { opacity: 0; transform: translateY(10px) scale(.992); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes am-panel-in {
+  0% { opacity: 0; transform: translateY(8px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+@keyframes am-aura-breathe {
+  0%, 100% { opacity: .55; transform: scale(.92); }
+  50% { opacity: 1; transform: scale(1.12); }
+}
+@keyframes am-float-gentle {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+@keyframes am-shimmer {
+  0% { background-position: -180% 0; }
+  100% { background-position: 180% 0; }
+}
+@keyframes am-composer-pulse {
+  0%, 100% { box-shadow: 0 0 0 1px rgba(255, 255, 255, .42), 0 0 22px rgba(255, 255, 255, .12), 0 0 80px var(--am-glow-soft), 0 22px 56px rgba(0, 0, 0, .46); }
+  50% { box-shadow: 0 0 0 1px rgba(255, 255, 255, .58), 0 0 30px rgba(255, 255, 255, .20), 0 0 100px rgba(170, 205, 255, .30), 0 22px 56px rgba(0, 0, 0, .46); }
+}
+@keyframes am-fade-top {
+  0% { opacity: 0; transform: translateY(-6px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+/* ---------- Camada ambiente: estrelas + halo de matriz ---------- */
+#am-starfield {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: .9;
+}
+#am-halo {
+  position: fixed;
+  z-index: 0;
+  pointer-events: none;
+  opacity: .9;
+  transition: opacity .3s ease;
+}
+html[data-am="off"] #am-starfield,
+html[data-am="off"] #am-halo { display: none !important; }
+html[data-am="off"] * { animation: none !important; }
+
+/* ---------- Hero: logo pixel + aura + wordmark ---------- */
+.resenha-wordmark {
+  position: relative;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 8px 2px;
+}
+.resenha-wordmark-aura {
+  position: absolute;
+  top: -34px;
+  left: 50%;
+  width: 210px;
+  height: 210px;
+  margin-left: -105px;
+  border-radius: 999px;
+  pointer-events: none;
+  background: radial-gradient(circle, rgba(255, 255, 255, .30) 0%, rgba(255, 255, 255, .08) 44%, transparent 72%);
+  filter: blur(18px);
+  animation: am-aura-breathe 4.2s ease-in-out infinite;
+}
+.resenha-wordmark-mark {
+  position: relative;
+  z-index: 2;
+  width: 96px;
+  height: 96px;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: none !important;
+  box-shadow: none !important;
+  font-size: 0;
+  color: transparent;
+  animation: am-float-gentle 4.4s ease-in-out infinite;
+  transition: transform .28s var(--am-bounce);
+  will-change: transform;
+}
+.resenha-wordmark-mark img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  filter: drop-shadow(0 10px 22px rgba(0, 0, 0, .70)) drop-shadow(0 0 16px rgba(190, 220, 255, .35));
+  image-rendering: pixelated;
+}
+.resenha-wordmark:hover .resenha-wordmark-mark { transform: translateY(-5px) scale(1.08); }
+.resenha-wordmark:active .resenha-wordmark-mark { transform: scale(.94); }
+.resenha-wordmark-name {
+  position: relative;
+  z-index: 2;
+  font-size: clamp(34px, 4.6vw, 58px);
+  letter-spacing: .05em;
+  text-shadow: 0 4px 28px rgba(0, 0, 0, .60), 0 0 34px rgba(190, 220, 255, .42);
+}
+.resenha-wordmark-code { display: none; }
+
+/* ---------- Composer: borda branca + brilho respirado ---------- */
+form[data-component="composer"] {
+  position: relative;
+  border-color: rgba(255, 255, 255, .55) !important;
+  border-radius: 20px !important;
+  animation: am-composer-pulse 5.6s ease-in-out infinite;
+  transition: border-color .22s ease, box-shadow .28s ease;
+}
+form[data-component="composer"]:focus-within {
+  border-color: rgba(255, 255, 255, .86) !important;
+}
+form[data-component="composer"]:focus-within {
+  animation: none;
+  border-color: rgba(255, 255, 255, .78) !important;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .72), 0 0 34px rgba(255, 255, 255, .26), 0 0 110px rgba(170, 205, 255, .30), 0 22px 56px rgba(0, 0, 0, .5) !important;
+}
+
+/* ---------- Entradas de conteúdo ---------- */
+[data-component="message"] { animation: am-msg-in .28s var(--am-ease) both; }
+dialog[open] { animation: am-dialog-in .26s var(--am-ease) both; }
+.resenha-net-panel { animation: am-panel-in .24s var(--am-ease) both; }
+.resenha-toast, #resenha-toast { animation: am-pop-in .26s var(--am-bounce) both; }
+
+/* Brilho varrendo o título enquanto a sessão gera */
+[data-slot="session-title"][data-busy="true"] {
+  background: linear-gradient(90deg, currentColor 0%, #fff 45%, currentColor 55%) 0 0 / 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: am-shimmer 2.2s linear infinite;
+}
+
+/* ---------- Desligado / reduzido ---------- */
+html[data-am="off"] .resenha-wordmark-aura,
+html[data-am="off"] .resenha-wordmark-mark { animation: none !important; }
+
+/* Movimento reduzido: mantém a cena parada (um quadro de estrelas e de matriz,
+   sem laço de animação) em vez de apagar a camada inteira. */
+@media (prefers-reduced-motion: reduce) {
+  html:not([data-am="force"]) .resenha-wordmark-aura,
+  html:not([data-am="force"]) .resenha-wordmark-mark { animation: none !important; }
+  html:not([data-am="force"]) form[data-component="composer"] {
+    animation: none !important;
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, .50), 0 0 26px rgba(255, 255, 255, .16), 0 0 90px rgba(170, 205, 255, .18), 0 22px 56px rgba(0, 0, 0, .46) !important;
+  }
+  html:not([data-am="force"]) [data-component="message"],
+  html:not([data-am="force"]) dialog[open],
+  html:not([data-am="force"]) .resenha-toast { animation: none !important; }
+}
+/* Forcar efeitos mesmo com o SO pedindo movimento reduzido (preview e demo). */
+html[data-am="force"] #am-starfield,
+html[data-am="force"] #am-halo { display: block; }

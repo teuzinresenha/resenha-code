@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="pt-BR" data-resenha-skin="infinity" data-rs-skin="apple" data-rs-appearance="dark" style="background-color: #07080c">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script>
+      // Tema inicial antes de qualquer pintura: evita flash de cor errada.
+      (function () {
+        try {
+          var saved = JSON.parse(localStorage.getItem("resenha.personalizacao.v1") || "null");
+          var mode = saved && saved.appearance;
+          var scheme = mode === "light" || mode === "dark"
+            ? mode
+            : (mode === "auto" && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+          localStorage.setItem("opencode-color-scheme", scheme);
+          document.documentElement.dataset.colorScheme = scheme;
+        } catch (e) {}
+        if (!localStorage.getItem("resenha-theme-initialized")) {
+          localStorage.setItem("opencode-color-scheme", "dark");
+          localStorage.setItem("opencode-theme-id", "oc-2");
+          localStorage.removeItem("opencode-theme-css-dark");
+          localStorage.removeItem("opencode-theme-bg-dark");
+          localStorage.setItem("resenha-theme-initialized", "1");
+        }
+      })();
+    </script>
+    <title data-sm>Resenha Code</title>
+    <link rel="icon" type="image/png" href="./favicon-96x96-v3.png" sizes="96x96" />
+    <link rel="icon" type="image/svg+xml" href="./favicon-v3.svg" />
+    <link rel="shortcut icon" href="./favicon-v3.ico" />
+    <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon-v3.png" />
+    <meta name="theme-color" content="#07080c" />
+    <style id="rs-splash-style">
+      #rs-splash { position: fixed; inset: 0; z-index: 2147483000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: radial-gradient(900px 620px at 22% 12%, rgba(10, 132, 255, .22), transparent 62%), radial-gradient(820px 600px at 82% 86%, rgba(191, 90, 242, .18), transparent 62%), #07080c; color: #f5f5f7; font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; overflow: hidden; opacity: 1; transition: opacity .45s ease, visibility .45s ease; }
+      #rs-splash[data-done="true"] { opacity: 0; visibility: hidden; pointer-events: none; }
+      #rs-splash .rs-splash-logo { position: relative; width: 104px; height: 104px; border-radius: 26px; padding: 10px; background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .14); box-shadow: 0 26px 60px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(255, 255, 255, .18); display: grid; place-items: center; animation: rs-splash-breathe 2.8s ease-in-out infinite; }
+      #rs-splash .rs-splash-logo img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 10px 22px rgba(0, 0, 0, .5)); }
+      @keyframes rs-splash-breathe { 0%, 100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-4px) scale(1.02); } }
+      #rs-splash .rs-splash-word { margin-top: 10px; font-size: 23px; font-weight: 640; letter-spacing: -.025em; color: #f5f5f7; }
+      #rs-splash .rs-splash-word span { color: rgba(235, 235, 245, .48); font-weight: 500; }
+      #rs-splash .rs-splash-status { font-size: 12.5px; font-weight: 500; letter-spacing: -.005em; color: rgba(235, 235, 245, .52); }
+      #rs-splash .rs-splash-status::after { content: ""; display: inline-block; width: 1.2em; text-align: left; animation: rs-splash-dots 1.2s steps(4, end) infinite; }
+      @keyframes rs-splash-dots { 0% { content: ""; } 25% { content: "."; } 50% { content: ".."; } 75% { content: "..."; } }
+      #rs-splash .rs-splash-progress { width: 176px; height: 3px; margin-top: 6px; border-radius: 999px; background: rgba(255, 255, 255, .10); overflow: hidden; }
+      #rs-splash .rs-splash-progress span { display: block; width: 40%; height: 100%; border-radius: 999px; background: linear-gradient(90deg, rgba(10, 132, 255, .2), #0a84ff 55%, #64d2ff); animation: rs-splash-slide 1.3s cubic-bezier(.45, .05, .4, 1) infinite; }
+      @keyframes rs-splash-slide { 0% { transform: translateX(-110%); } 100% { transform: translateX(310%); } }
+      @media (prefers-reduced-motion: reduce) { #rs-splash *, #rs-splash *::after { animation: none !important; } #rs-splash .rs-splash-progress span { width: 100%; opacity: .6; } }
+    </style>
+    <link rel="stylesheet" href="./resenha-custom.css" />
+    <script src="./resenha-custom.js" defer></script>
+    <link rel="stylesheet" href="./resenha-motion.css" />
+    <script src="./resenha-motion.js" defer></script>
+    <link rel="stylesheet" href="./resenha-infinity.css" />
+    <script src="./resenha-infinity.js" defer></script>
+    <link rel="stylesheet" href="./resenha-glass.css" />
+    <link rel="stylesheet" href="./resenha-os.css?v=20261229e" />
+    <script src="./resenha-glass.js?v=20261229e" defer></script>
+    <script id="oc-theme-preload-script">;(function () {
+  var key = "opencode-theme-id"
+  var themeId = localStorage.getItem(key) || "oc-2"
+  var scheme = localStorage.getItem("opencode-color-scheme") || "system"
+  var isDark = scheme === "dark" || (scheme === "system" && matchMedia("(prefers-color-scheme: dark)").matches)
+  var mode = isDark ? "dark" : "light"
+  var cachedBg = themeId === "oc-2" ? null : localStorage.getItem("opencode-theme-bg-" + mode)
+  var bg = cachedBg || (isDark ? "#07080c" : "#f5f5f7")
+  document.documentElement.dataset.theme = themeId
+  document.documentElement.dataset.colorScheme = mode
+  document.documentElement.style.backgroundColor = bg
+  var metas = document.querySelectorAll("meta[name='theme-color']")
+  if (metas.length > 0) metas[0].setAttribute("content", bg)
+  if (themeId === "oc-2") return
+  var css = localStorage.getItem("opencode-theme-css-" + mode)
+  if (css) {
+    var style = document.createElement("style")
+    style.id = "oc-theme-preload"
+    style.textContent = ":root{color-scheme:" + mode + ";--text-mix-blend-mode:" + (isDark ? "plus-lighter" : "multiply") + ";" + css + "}"
+    document.head.appendChild(style)
+  }
+})()
+    </script>
+    <script type="module" crossorigin src="./assets/main-BRR-kxQm.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/rolldown-runtime-hePW80VL.js" />
+    <link rel="stylesheet" crossorigin href="./assets/main-iJ-jL0Bt.css" />
+    <script src="./resenha-providers.js" defer></script>
+  </head>
+  <body class="antialiased overscroll-none text-12-regular overflow-hidden">
+    <noscript>Você precisa habilitar o JavaScript para usar o Resenha Code.</noscript>
+    <div id="rs-splash" role="status" aria-live="polite" aria-label="Carregando o Resenha Code">
+      <div class="rs-splash-logo" aria-hidden="true"><img src="./resenha-icon.png" alt="" /></div>
+      <div class="rs-splash-word" aria-hidden="true">Resenha <span>Code</span></div>
+      <div class="rs-splash-status">Preparando seu espaço</div>
+      <div class="rs-splash-progress" aria-hidden="true"><span></span></div>
+    </div>
+    <script>
+      // Failsafe do splash: se o bundle/renderer travar, a tela some sozinha em 15 s.
+      setTimeout(function () {
+        var s = document.getElementById("rs-splash");
+        if (!s) return;
+        s.setAttribute("data-done", "true");
+        setTimeout(function () { if (s.parentNode) s.parentNode.removeChild(s); }, 600);
+      }, 15000);
+    </script>
+    <div id="root" class="flex flex-col h-dvh"></div>
+  </body>
+</html>

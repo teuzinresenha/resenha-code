@@ -1,0 +1,28 @@
+# Dependências e builds locais
+node_modules/
+dist/
+*.exe
+*.exe.sha256
+*.log
+
+# Runtime e binários baixados localmente
+runtime/whisper/
+runtime/defaults/skills/*
+!runtime/defaults/skills/.gitkeep
+
+# Perfis, estado local e dados de execução
+*.local
+*.tmp
+warp-burned.json
+resenha-auto-warp.json
+resenha-ui.json
+opencode.db
+opencode-local.db
+runtime/skw-cracker/data/
+runtime/skw-cracker/dist/
+runtime/defaults/jailbreaks/*.txt
+
+# Sistema
+Thumbs.db
+.DS_Store
+desktop.ini

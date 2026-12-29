@@ -1,0 +1,59 @@
+name: "Relatar um bug"
+description: "Algo não funcionou como esperado no Resenha Code"
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Obrigado por ajudar a melhorar o Resenha Code! Quanto mais detalhes, mais fácil corrigir.
+  - type: input
+    id: versao
+    attributes:
+      label: "Versão do Resenha Code"
+      placeholder: "1.0.0 beta"
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: "Windows"
+      placeholder: "Windows 11 24H2 x64"
+    validations:
+      required: true
+  - type: textarea
+    id: descricao
+    attributes:
+      label: "O que aconteceu?"
+      description: "Descreva o bug de forma objetiva."
+    validations:
+      required: true
+  - type: textarea
+    id: passos
+    attributes:
+      label: "Como reproduzir"
+      placeholder: |
+        1. Abrir o app
+        2. Ir em ...
+        3. Clicar em ...
+        4. O erro aparece
+    validations:
+      required: true
+  - type: textarea
+    id: esperado
+    attributes:
+      label: "O que você esperava que acontecesse?"
+  - type: textarea
+    id: prints
+    attributes:
+      label: "Prints, logs ou vídeo"
+      description: "Arraste imagens ou cole logs aqui, se tiver."
+  - type: checkboxes
+    id: checagem
+    attributes:
+      label: "Antes de enviar"
+      options:
+        - label: "Procurei issues parecidas e não encontrei."
+          required: true
+        - label: "Removi dados pessoais, tokens e chaves dos prints/logs."
+          required: true

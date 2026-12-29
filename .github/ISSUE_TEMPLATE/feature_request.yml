@@ -1,0 +1,44 @@
+name: "Sugerir uma ideia"
+description: "Proponha um recurso, melhoria de interface ou tema"
+title: "[Ideia] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Toda ideia é bem-vinda! Conte o problema que você quer resolver e como imagina a solução.
+  - type: textarea
+    id: problema
+    attributes:
+      label: "Qual problema ou necessidade?"
+    validations:
+      required: true
+  - type: textarea
+    id: solucao
+    attributes:
+      label: "Como você imagina a solução?"
+    validations:
+      required: true
+  - type: textarea
+    id: alternativas
+    attributes:
+      label: "Alternativas que já considerou"
+  - type: dropdown
+    id: area
+    attributes:
+      label: "Área"
+      options:
+        - "Interface / Personalização"
+        - "Agentes e skills"
+        - "Contexto e painel da sessão"
+        - "Rede (WARP / Tor / VPN)"
+        - "Ditado e voz"
+        - "Instalador e desempenho"
+        - "Documentação"
+        - "Outro"
+  - type: checkboxes
+    id: disposicao
+    attributes:
+      label: "Você gostaria de ajudar a implementar?"
+      options:
+        - label: "Quero contribuir com código ou design para essa ideia"

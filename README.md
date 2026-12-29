@@ -1,0 +1,240 @@
+<p align="center">
+  <img src="docs/assets/banner.png" alt="Resenha Code — agente de IA para Windows" width="100%" />
+</p>
+
+<p align="center">
+  <a href="https://github.com/teuzinresenha/resenha-code/releases"><img alt="Versão" src="https://img.shields.io/badge/vers%C3%A3o-1.0.0%20beta-0a84ff?style=for-the-badge" /></a>
+  <img alt="Status" src="https://img.shields.io/badge/status-em%20fase%20de%20testes-ff9f0a?style=for-the-badge" />
+  <img alt="Plataforma" src="https://img.shields.io/badge/Windows-10%20%2F%2011-111827?style=for-the-badge&logo=windows11&logoColor=white" />
+  <a href="LICENSE"><img alt="Licença" src="https://img.shields.io/badge/licen%C3%A7a-MIT-30d158?style=for-the-badge" /></a>
+</p>
+
+<p align="center">
+  <strong>Código, criação e automação em um só lugar.</strong><br />
+  Um cliente desktop com agente de IA para Windows, com interface própria em vidro, agentes especializados,
+  terminal, navegador, contexto detalhado e ditado por voz offline.
+</p>
+
+<p align="center">
+  <a href="https://github.com/teuzinresenha/resenha-code/releases"><b>Baixar instalador</b></a>
+  &nbsp;·&nbsp;
+  <a href="#-por-que-usar-o-resenha-code">Por que usar</a>
+  &nbsp;·&nbsp;
+  <a href="#-o-que-tem-no-resenha-code">Recursos</a>
+  &nbsp;·&nbsp;
+  <a href="#-contribuir">Contribuir</a>
+</p>
+
+---
+
+> [!IMPORTANT]
+> **Versão 1.0.0 — em fase de testes (beta).** O Resenha Code está em desenvolvimento ativo e sendo
+> testado no dia a dia. Recursos podem mudar, bugs podem aparecer e o instalador ainda não tem
+> assinatura digital. Se algo quebrar, abra uma [issue](https://github.com/teuzinresenha/resenha-code/issues)
+> com o máximo de detalhes possível — sua ajuda é o que faz o projeto evoluir.
+
+<p align="center">
+  <img src="docs/assets/preview.png" alt="Prévia ilustrativa da interface do Resenha Code" width="100%" />
+  <br />
+  <sub>Prévia ilustrativa da interface: chat, barra de rede, composição do consumo de contexto e personalização.</sub>
+</p>
+
+## Sobre o projeto
+
+O **Resenha Code** é um cliente desktop com agente de IA para Windows construído sobre o motor
+**OpenCode** (MIT). Ele reúne, em um só app:
+
+- um **agente de código** que entende o seu projeto, executa tarefas e conversa em português;
+- **agentes especializados** para planejar, pesquisar, programar, desenhar interface, produzir vídeo e revisar;
+- **painel de sessão** com Contexto, Revisão, Navegador e Terminal;
+- **controle de rede** com WARP, rotação de IP e auto-rotação;
+- **ditado por voz offline** com Whisper;
+- uma **interface própria** com vidro, temas, papéis de parede e uma aba completa de Personalização.
+
+É um projeto independente, feito para quem quer uma experiência de IA no desktop bonita, completa e
+com os dados vivendo na própria máquina. Nada aqui é oficial do OpenCode.
+
+## Por que usar o Resenha Code?
+
+| Vantagem | O que isso significa na prática |
+| --- | --- |
+| **Tudo em um só app** | Chat, edição de projetos, terminal, navegador e revisão de código no mesmo lugar, sem ficar pulando entre janelas. |
+| **Visual que dá gosto de usar** | Interface em vidro inspirada no macOS, 8 papéis de parede, tema claro/escuro/automático, animações ajustáveis e sua própria foto de fundo. |
+| **Contexto transparente** | O painel de Contexto mostra o uso da sessão, o limite, a composição do consumo por tipo de token e qual parte está consumindo mais — com porcentagem. |
+| **Agentes que dividem o trabalho** | Um agente principal coordena 19 agentes de etapa (pesquisa, código, UI, roteiro, vídeo, revisão) conforme a tarefa. |
+| **Rede sob controle** | Ligue o WARP, rotacione o IP com um clique, use auto-rotação quando o limite gratuito chegar ou volte para a internet normal. |
+| **Privacidade por padrão** | Perfil, conversas e configurações ficam na sua máquina, em pastas próprias. O ditado roda localmente, sem enviar áudio para a nuvem. |
+| **Do seu jeito** | Aba Personalização com transparência, cores, luz ambiente, escala da interface, fundos e presets de vidro — tudo salvo no perfil local. |
+| **Código aberto** | Licença MIT, código legível e espaço para colaboradores. Você pode estudar, adaptar e contribuir. |
+
+## O que tem no Resenha Code
+
+### Agente e produtividade
+
+- **Agente principal + subagentes**: `master` como persona padrão e 19 agentes especializados em planejamento, pesquisa, programação, design, roteiro, produção de vídeo, revisão e segurança.
+- **Biblioteca de skills**: milhares de instruções prontas (incluídas no instalador) com roteamento automático por tarefa e MCP local `resenha skill`.
+- **Painel da sessão**: aba **Contexto** com resumo de tokens, custo, mensagens, limite de contexto e composição detalhada do consumo; abas **Revisão**, **Navegador** e **Terminal** no mesmo painel lateral.
+- **Contexto em detalhe**: anel de uso, total de tokens, maior consumidor em destaque, barra proporcional, porcentagem e valor de cada categoria (cache de leitura, entrada, raciocínio, saída e cache de escrita), tokens restantes e média por mensagem.
+- **Atalho direto**: `Ctrl + Alt + C` abre/fecha o painel de Contexto.
+- **Compositor com ações rápidas**: `WARP ON`, `Rotacionar IP`, `Auto-rotação`, `Internet normal`, `+ Melhorar` (reescreve o prompt), biblioteca de prompts e microfone.
+- **Entrada de contexto**: botões de nova aba para Contexto, Revisão, Navegador, Terminal e abrir arquivo do projeto.
+- **Terminal e navegador integrados**, com endereço em português e visual combinando com o tema.
+
+### Personalização e interface
+
+- **Aba Personalização** no menu de Configurações:
+  - aparência (escuro, claro ou automático), cor de destaque, segunda cor e luz ambiente;
+  - **8 papéis de parede** (Aurora, Ventura, Sonoma, Sequoia, Monterey, Meia-noite, Amanhecer e Grafite) ou **imagem do seu PC**;
+  - **presets de vidro** (Vidro, Fosco, Neon, Sólido), transparência, desfoque, saturação, borda de luz, cantos arredondados, brilho no topo e luz ambiente;
+  - **animações e transições** ligadas ou desligadas por completo;
+  - escala da interface, densidade confortável/compacta e barras de rolagem ocultas;
+  - **Desbloquear censura** (opcional): modo sem recusa no perfil, com recarga imediata do serviço;
+  - copiar perfil em JSON e restaurar padrão.
+- **Prévia da sessão** em cartões de vidro, com o cabeçalho respeitando os botões nativos de minimizar, maximizar e fechar.
+- **Tela de boas-vindas**, splash própria e logo oficial do Resenha Code.
+- **Modo claro/escuro** acompanhando o Windows ou fixo.
+
+### Rede e conectividade
+
+- **WARP ON / Rotacionar IP**: liga o Cloudflare WARP e troca o IP de saída.
+- **Auto-rotação**: daemon AutoWARP incluído, que acompanha limites de provedor e troca o IP automaticamente quando necessário.
+- **Internet normal**: encerra proxy/WARP e usa a conexão direta do PC.
+- **Rede Tor** (opcional, com Tor Browser instalado) e detecção de VPNs conhecidas para usar o método de rotação disponível.
+- **Comando próprio**: use um comando do seu ambiente para trocar o IP.
+
+### Voz, dados e idioma
+
+- **Ditado offline** com `whisper.cpp` e modelo `ggml-large-v3-turbo-q5_0` (incluído no instalador).
+- **Interface em português do Brasil**.
+- **Exportação de conversa em TXT** e dados locais separados de outras instalações do OpenCode.
+
+## Versão atual
+
+| | |
+| --- | --- |
+| **Versão** | `1.0.0` (beta) |
+| **Status** | Em fase de testes — desenvolvimento ativo |
+| **Lançamento** | Dezembro de 2026 |
+| **Sistema** | Windows 10 / 11 x64 |
+| **Licença** | MIT |
+| **Instalador** | `ResenhaCode-Setup.exe` (payload completo, sem assinatura Authenticode) |
+
+## Download e instalação
+
+1. Baixe o **`ResenhaCode-Setup.exe`** mais recente na página de [Releases](https://github.com/teuzinresenha/resenha-code/releases).
+2. Confira o arquivo `ResenhaCode-Setup.exe.sha256` publicado junto do instalador (opcional, mas recomendado).
+3. Execute o instalador e siga as instruções. O destino padrão é `%LOCALAPPDATA%\Programs\ResenhaCode`.
+4. Abra o **Resenha Code** pelo atalho criado na Área de Trabalho ou no Menu Iniciar.
+5. Configure seu provedor de modelos em **Configurações → Provedores** (ou adicione um provedor customizado compatível com OpenAI).
+
+> **SmartScreen:** o instalador ainda não possui assinatura digital, então o Windows pode exibir o aviso
+> "O Windows protegeu seu PC". Clique em **Mais informações → Executar assim mesmo**. O código-fonte
+> está aqui no repositório e o SHA-256 de cada release é publicado junto do arquivo.
+
+**Instalação silenciosa (opcional):**
+
+```powershell
+.\ResenhaCode-Setup.exe /silent /dir="D:\Apps\ResenhaCode" /no-launch
+```
+
+**Requisitos:** Windows 10/11 x64, conexão com a internet para os provedores de modelo e cerca de
+1,5 GB livres em disco. O Cloudflare WARP é opcional e pode ser instalado pelo próprio setup.
+
+**Desinstalação:** Aplicativos → Resenha Code → Desinstalar, ou `uninstall.exe /silent /purge` para
+remover também perfil e configurações.
+
+## Onde ficam seus dados
+
+- Perfil e banco local: `%APPDATA%\ai.resenha.desktop`
+- Configurações, `AGENTS.md`, agentes e prompts: `%USERPROFILE%\.config\resenha`
+- Estado do daemon de auto-rotação: `%LOCALAPPDATA%\resenha-autowarp`
+- Personalização da interface: salva no perfil local do app (`resenha.personalizacao.v1`)
+
+Esses dados não são compartilhados com outras instalações do OpenCode.
+
+## Estrutura do repositório
+
+```text
+resenha-code/
+├─ overlay/            # UI própria: tema em vidro, CSS, scripts do renderer, main e preload
+│  ├─ assets/          # logo, ícones e arte
+│  ├─ main/            # integração Electron: AutoWARP, atualizações, proxy e janela
+│  ├─ preload/         # ponte segura entre renderer e main
+│  └─ renderer/        # index.html, resenha-os.css, resenha-glass.js, fontes e sons
+├─ runtime/            # runtime Node: MCP, skills, WARP/Tor/VPN, ditado, computer-use, gateway
+│  ├─ defaults/        # AGENTS.md, 20 agentes e tema padrão
+│  ├─ plugins/         # plug-in de controle de agentes
+│  └─ skw-cracker/     # fonte do pacote de ferramentas SKW
+├─ tools/              # instalador C#, build do setup, AutoWARP, assinatura e utilitários
+├─ launchers/          # atalhos de linha de comando para o app
+├─ docs/assets/        # banner e prévia usados neste README
+├─ CREDITS.md          # créditos e licenças de terceiros
+└─ CONTRIBUTING.md     # guia de contribuição
+```
+
+**O que fica fora do Git e vai apenas no instalador:** binários do Electron/Node, o cliente CLI
+compilado do OpenCode, a biblioteca completa de skills de terceiros (≈ 12 mil arquivos), os binários
+e o modelo do Whisper (~575 MB) e dependências de `node_modules`. Isso mantém o repositório leve e
+legível; o release `ResenhaCode-Setup.exe` já entrega tudo pronto.
+
+## Compilar e desenvolver
+
+Pré-requisitos: **Node.js 22+**, **.NET Framework 4.x** (para o `csc.exe` do instalador) e uma
+instalação base do **Resenha Code** (ou do OpenCode 2.5.2) com os binários do Electron, CLI, Node,
+Whisper e a biblioteca de skills. O instalador oficial cria essa base em
+`%LOCALAPPDATA%\Programs\ResenhaCode`.
+
+```powershell
+# 1. Clone o repositório
+git clone https://github.com/teuzinresenha/resenha-code.git
+cd resenha-code
+
+# 2. Confira a sintaxe do script de build
+node --check tools\build-setup-resenha.cjs
+
+# 3. Gere o instalador (usa a instalação base como origem dos binários)
+node tools\build-setup-resenha.cjs --out dist
+
+# Opcional: aponte outra instalação base e outro README embutido
+node tools\build-setup-resenha.cjs --install "D:\Base\ResenhaCode" --readme README.md --out dist
+```
+
+O build copia a instalação base para uma área de staging, aplica por cima o `overlay/` e o `runtime/`
+deste repositório (identidade, UI, agentes e runtime atuais), remove sobras de marca legada, valida
+payload (segredos, dados pessoais e listas proibidas), compila o desinstalador e o setup em C# com
+`csc.exe`, gera o `payload.zip` e embute tudo em `dist\ResenhaCode-Setup.exe`. O `uninstall.exe`
+também é compilado no processo. Consulte `tools\sign-release.ps1` para assinar os executáveis quando
+houver um certificado.
+
+## Contribuir
+
+O Resenha Code está em fase de testes e **toda ajuda é muito bem-vinda** — código, design, testes,
+documentação ou apenas uma ideia. Você não precisa ser especialista para colaborar.
+
+**Formas de ajudar:**
+
+- **Testar** em outras máquinas e relatar bugs com sistema, versão, passos para reproduzir e prints.
+- **Dar ideias** de recursos, temas, papéis de parede e melhorias de interface.
+- **Melhorar o código**: correções, refatorações, acessibilidade, desempenho e novos recursos.
+- **Cuidar do visual**: ícones, animações, temas, textos e documentação.
+- **Traduzir** para outros idiomas ou revisar o português da interface.
+- **Divulgar** o projeto para quem também gosta de ferramentas de IA no desktop.
+
+**Como participar:**
+
+1. Abra uma [issue](https://github.com/teuzinresenha/resenha-code/issues) descrevendo o bug ou a ideia.
+2. Para código, faça um fork, crie uma branch (`feat/minha-melhoria`) e envie um Pull Request explicando a mudança.
+3. Quer conversar antes? Chame **[@teuzinresenha](https://github.com/teuzinresenha)** no GitHub ou abra uma issue com a tag `discussão`.
+
+Leia o [CONTRIBUTING.md](CONTRIBUTING.md) para boas práticas, padrões de código e checklist de PR.
+
+## Licença e créditos
+
+Distribuído sob a licença **MIT** — veja [LICENSE](LICENSE). O Resenha Code é construído sobre o
+**OpenCode** (MIT) e inclui componentes de terceiros listados em [CREDITS.md](CREDITS.md).
+
+<p align="center">
+  Feito com cuidado por <a href="https://github.com/teuzinresenha">Teuzin</a> e colaboradores.
+  <br />
+  <sub>Resenha Code é um projeto independente e não possui vínculo com o OpenCode.</sub>
+</p>
