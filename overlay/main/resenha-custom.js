@@ -707,7 +707,7 @@ ipcMain.handle('resenha:session-todos', async (event, request) => {
   check(event);
   const id = checkSessionId(request?.sessionId);
   const cached = todosCache.get(id);
-  if (request?.force !== true && cached && Date.now() - cached.at < 1500) return cached.value;
+  if (request?.force !== true && cached && Date.now() - cached.at < 4000) return cached.value;
   const json = await api('/api/session/' + encodeURIComponent(id) + '/message?order=desc&limit=24&type=assistant', 'GET', undefined, 8000);
   const messages = Array.isArray(json) ? json : Array.isArray(json?.data) ? json.data : [];
   const parsed = parseTodosFromMessages(messages);
