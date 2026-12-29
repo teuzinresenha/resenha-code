@@ -506,3 +506,31 @@ html[data-gb-lite="on"][data-rs-glass="on"][data-resenha-skin="infinity"] :is(
   backdrop-filter: none !important;
   background-color: rgb(12 14 24 / .94) !important;
 }
+
+/* ------------------------------------------- Contexto: consumo total da sessao (base) ---- */
+.rs-usage-session {
+  display: flex; flex-direction: column; gap: 10px;
+  padding: 13px 14px 12px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, .12);
+  background: rgba(255, 255, 255, .04);
+  color: #f5f5f7;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+.rs-usage-session .rs-us-head { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.rs-usage-session .rs-us-kicker { font-size: 10px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: #a9d6ea; }
+.rs-usage-session .rs-us-total { font-size: 20px; font-weight: 700; letter-spacing: -.02em; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.rs-usage-session .rs-us-sub { font-size: 11.5px; line-height: 1.35; color: #b8c0ca; overflow-wrap: anywhere; }
+.rs-usage-session .rs-us-bar { display: flex; width: 100%; height: 8px; border-radius: 999px; overflow: hidden; background: rgba(255, 255, 255, .10); }
+.rs-usage-session .rs-us-seg { display: block; height: 100%; flex: none; transition: width .32s ease; }
+.rs-usage-session .rs-us-rows { display: flex; flex-direction: column; gap: 6px; }
+.rs-usage-session .rs-us-row { display: grid; grid-template-columns: 7px minmax(70px, 1fr) auto 52px; align-items: center; gap: 7px; font-size: 11.5px; line-height: 1.25; color: #c3cad3; font-variant-numeric: tabular-nums; }
+.rs-usage-session .rs-us-dot { width: 7px; height: 7px; border-radius: 50%; }
+.rs-usage-session .rs-us-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rs-usage-session .rs-us-value { text-align: right; }
+.rs-usage-session .rs-us-pct { text-align: right; font-size: 10.5px; color: #a8b0ba; }
+.rs-usage-session .rs-us-foot { padding-top: 9px; border-top: 1px solid rgba(255, 255, 255, .08); font-size: 10.5px; line-height: 1.4; color: #9aa3ad; font-variant-numeric: tabular-nums; }
+.rs-usage-session[data-state="loading"] .rs-us-total,
+.rs-usage-session[data-state="error"] .rs-us-total { opacity: .55; }
+.rs-usage-session[data-state="loading"] :is(.rs-us-bar, .rs-us-rows, .rs-us-foot),
+.rs-usage-session[data-state="error"] :is(.rs-us-bar, .rs-us-rows, .rs-us-foot) { display: none; }

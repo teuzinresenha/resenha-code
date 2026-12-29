@@ -1,5 +1,14 @@
 # Novidades do Resenha Code
 
+## 1.0.2 — correções e missões (dezembro de 2026)
+
+- **Rede**: o botão **Rede** agora aparece no início de cada barra do compositor e o chip de estado da rede virou botão (`role="button"`): os dois abrem o painel de métodos (Cloudflare WARP, Rede Tor, VPN detectada ou comando próprio) ancorado no botão clicado. O painel é único, sincroniza o método salvo ao abrir e após salvar, fecha com Esc ou clique fora e não reabre sozinho no mesmo clique.
+- **Contexto**: o painel agora separa **Contexto atual** (último passo/janela, igual ao pill nativo) de **Consumo total da sessão** — soma real acumulada de todos os passos via API local (`/api/session/:id` + `/api/experimental/session/:id/context/usage`), com barra segmentada, entrada, saída, raciocínio, cache leitura/escrita, custo, taxa de cache e janela estimada. O detalhamento antigo virou **Composição do último passo**.
+- **Auto-rotação (AutoWARP)**: o daemon agora descobre o serviço vivo em `~/.local/state/opencode/service-spikercode.json` (além do estado XDG), sonda os candidatos antes de deduplicar, reconhece mais mensagens de limite (`usage limit reached`, `rate limit reached`, `free usage exceeded` etc.), limpa a trava de espera e o estado `free-limit` persistido em `drafts.sqlite` antes e depois de enviar a continuação, e o overlay recarrega a janela quando o painel de limite grátis está na tela. O painel `session-free-limit` ganhou o botão **Já rotacionei · destravar compositor**, e com o daemon ativo o overlay fecha o diálogo de upsell sozinho.
+- **Barra de Missões**: flag `experimental.todo` ligada no perfil (`opencode.json` + `OPENCODE_FLAGS=todo`) e regra no `AGENTS.md` para o agente usar `todowrite` em tarefas de 3+ etapas. O overlay lê a última chamada concluída de `todowrite` e mostra uma barra fixa no topo estilo Claude com progresso `X/Y`, barra de preenchimento, etapa atual, lista expansível com checkmarks e ocultação automática ~7 s após concluir.
+- **Skills inteligente**: campo **Skills inteligente** no modal Skills e no bloco Extensões → Habilidades; descreva a tarefa e receba as skills ranqueadas por relevância (score) usando o mesmo motor do roteador (`searchSkills`), com debounce, limpar e contagem de sugestões.
+- **Desempenho**: observadores de DOM não reagem mais a `characterData` (streaming token a token), polls de rede/AutoWARP e de missões pausam com a janela oculta, o painel de Contexto revalida o acumulado a cada 4 s com cache, e o modal/Extensões aplicam debounce e limite de renderização.
+
 ## 1.0.1 — correções (dezembro de 2026)
 
 - **Atualização automática**: ao abrir, o app procura uma versão nova no GitHub e, se houver, mostra um botão compacto **Atualizar vX** na barra do compositor. Um clique baixa, confere o SHA-256, instala em silêncio e reabre o app atualizado — sem fechar sozinho no meio do uso.

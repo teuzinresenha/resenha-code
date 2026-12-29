@@ -782,6 +782,124 @@
     { key: 'output', label: 'Saída', color: '#30d158' },
     { key: 'cacheWrite', label: 'Cache escrita', color: '#64d2ff' }
   ];
+  function currentGlassSessionId() {
+    const fromLocation = (String(location.hash || '') + ' ' + String(location.pathname || '') + ' ' + String(location.search || '')).match(/ses_[A-Za-z0-9]{8,}/);
+    if (fromLocation) return fromLocation[0];
+    const link = document.querySelector('a[href*="/session/ses_"][aria-current="page"], a[href*="/session/ses_"][data-active="true"]');
+    const fromLink = link && String(link.getAttribute('href') || '').match(/ses_[A-Za-z0-9]{8,}/);
+    return fromLink ? fromLink[0] : '';
+  }
+  // Consumo total acumulado da sessão (todos os passos), independente do último passo que
+  // a grade nativa mostra. Fonte: IPC resenha:context-usage (session.tokens + context/usage).
+  const usageSessionCache = { id: '', at: 0, data: null, error: '', pending: false };
+  function usageTokens(tokens) {
+    if (!tokens || typeof tokens !== 'object') return null;
+    const num = value => (Number.isFinite(Number(value)) ? Math.max(0, Number(value)) : 0);
+    return {
+      input: num(tokens.input),
+      output: num(tokens.output),
+      reasoning: num(tokens.reasoning),
+      cacheRead: num(tokens.cache && tokens.cache.read),
+      cacheWrite: num(tokens.cache && tokens.cache.write)
+    };
+  }
+  function ensureUsageSession(usage) {
+    const sid = currentGlassSessionId();
+    let card = usage.querySelector(':scope > .rs-usage-session');
+    if (!sid) { if (card) card.remove(); return; }
+    if (!card) {
+      card = document.createElement('div');
+      card.className = 'rs-usage-session';
+      card.innerHTML = '<div class="rs-us-head"><div class="rs-us-kicker">Consumo total da sessão</div><div class="rs-us-total">—</div><div class="rs-us-sub">Lendo o acumulado da sessão…</div></div><div class="rs-us-bar" aria-hidden="true"></div><div class="rs-us-rows"></div><div class="rs-us-foot"></div>';
+      const bar = card.querySelector('.rs-us-bar');
+      const rows = card.querySelector('.rs-us-rows');
+      USAGE_PARTS.forEach(p => {
+        const seg = document.createElement('span');
+        seg.className = 'rs-us-seg';
+        seg.style.background = p.color;
+        bar.appendChild(seg);
+        const row = document.createElement('div');
+        row.className = 'rs-us-row';
+        row.innerHTML = '<span class="rs-us-dot"></span><span class="rs-us-label"></span><span class="rs-us-value"></span><span class="rs-us-pct"></span>';
+        row.querySelector('.rs-us-dot').style.background = p.color;
+        row.querySelector('.rs-us-label').textContent = p.label;
+        rows.appendChild(row);
+      });
+      const anchor = usage.querySelector(':scope > .rs-usage-hero');
+      const breakdown = usage.querySelector(':scope > .rs-usage-breakdown');
+      if (breakdown) usage.insertBefore(card, breakdown);
+      else if (anchor && anchor.nextSibling) usage.insertBefore(card, anchor.nextSibling);
+      else if (anchor) usage.appendChild(card);
+      else usage.prepend(card);
+    }
+    if (usageSessionCache.id !== sid) {
+      usageSessionCache.id = sid;
+      usageSessionCache.at = 0;
+      usageSessionCache.data = null;
+      usageSessionCache.error = '';
+      usageSessionCache.pending = false;
+    }
+    const payload = usageSessionCache.data;
+    if (!payload) {
+      const failed = !!usageSessionCache.error;
+      card.dataset.state = failed ? 'error' : 'loading';
+      card.querySelector('.rs-us-sub').textContent = failed
+        ? 'Consumo total indisponível: ' + usageSessionCache.error
+        : 'Lendo o acumulado da sessão…';
+    }
+    if (typeof window.resenha?.contextUsage === 'function') {
+      const now = Date.now();
+      if (!usageSessionCache.pending && now - usageSessionCache.at > 4000) {
+        usageSessionCache.pending = true;
+        usageSessionCache.at = now;
+        window.resenha.contextUsage({ sessionId: sid }).then(result => {
+          if (usageSessionCache.id !== sid) return;
+          usageSessionCache.data = result;
+          usageSessionCache.error = '';
+          usageSessionCache.pending = false;
+        }).catch(error => {
+          if (usageSessionCache.id !== sid) return;
+          usageSessionCache.error = error?.message || String(error);
+          usageSessionCache.pending = false;
+        }).finally(() => { queueEnsure(); });
+      }
+    }
+    if (!payload) return;
+    card.dataset.state = 'ready';
+    const tokens = usageTokens(payload.session?.tokens) || { input: 0, output: 0, reasoning: 0, cacheRead: 0, cacheWrite: 0 };
+    const vals = [tokens.cacheRead, tokens.input, tokens.reasoning, tokens.output, tokens.cacheWrite];
+    const total = vals.reduce((a, b) => a + b, 0);
+    const cost = Number(payload.session?.cost) || 0;
+    const estimated = Number(payload.usage?.estimatedTotal);
+    const limit = Number(payload.usage?.window?.limit);
+    const sig = [sid, vals.join(','), cost, Number.isFinite(estimated) ? estimated : '', Number.isFinite(limit) ? limit : '', payload.session?.title || ''].join('|');
+    if (card.dataset.rsSig === sig) return;
+    card.dataset.rsSig = sig;
+    card.querySelector('.rs-us-total').textContent = formatUsageInt(total) + ' tokens';
+    const subs = [];
+    const title = String(payload.session?.title || '').trim();
+    if (title) subs.push(title.length > 42 ? title.slice(0, 41) + '…' : title);
+    if (cost > 0) subs.push('custo US$ ' + cost.toLocaleString('pt-BR', { minimumFractionDigits: 4, maximumFractionDigits: 4 }));
+    if (Number.isFinite(estimated) && estimated > 0 && Number.isFinite(limit) && limit > 0) {
+      subs.push('janela estimada ' + formatUsageInt(estimated) + ' de ' + formatUsageInt(limit) + ' (' + formatUsagePct(estimated / limit * 100) + ')');
+    }
+    card.querySelector('.rs-us-sub').textContent = subs.join(' · ') || 'Sessão atual';
+    const bar = card.querySelector('.rs-us-bar');
+    const rows = Array.from(card.querySelectorAll('.rs-us-row'));
+    USAGE_PARTS.forEach((p, i) => {
+      const pct = total > 0 ? (vals[i] / total) * 100 : 0;
+      const seg = bar.children[i];
+      if (seg) { seg.style.width = pct.toFixed(2) + '%'; seg.style.display = vals[i] > 0 ? 'block' : 'none'; }
+      const row = rows[i];
+      if (!row) return;
+      row.querySelector('.rs-us-value').textContent = formatUsageInt(vals[i]);
+      row.querySelector('.rs-us-pct').textContent = formatUsagePct(pct);
+    });
+    const foot = [];
+    if (tokens.cacheRead + tokens.input > 0) foot.push('Cache reaproveitado: ' + formatUsagePct(tokens.cacheRead / (tokens.cacheRead + tokens.input) * 100) + ' das leituras');
+    if (total > 0) foot.push(formatUsageInt(total) + ' tokens acumulados em todos os passos');
+    card.querySelector('.rs-us-foot').textContent = foot.join(' · ');
+  }
   function ensureUsageBreakdown(usage, data) {
     const vals = USAGE_PARTS.map(p => (Number.isFinite(data[p.key]) ? Math.max(0, data[p.key]) : 0));
     const sum = vals.reduce((a, b) => a + b, 0);
@@ -798,7 +916,7 @@
     if (!box) {
       box = document.createElement('div');
       box.className = 'rs-usage-breakdown';
-      box.innerHTML = '<div class="rs-ub-head"><div class="rs-ub-title">Composição do consumo</div><div class="rs-ub-top"></div></div><div class="rs-ub-bar" aria-hidden="true"></div><div class="rs-ub-rows"></div><div class="rs-ub-foot"></div>';
+      box.innerHTML = '<div class="rs-ub-head"><div class="rs-ub-title">Composição do último passo</div><div class="rs-ub-top"></div></div><div class="rs-ub-bar" aria-hidden="true"></div><div class="rs-ub-rows"></div><div class="rs-ub-foot"></div>';
       const bar = box.querySelector('.rs-ub-bar');
       const rows = box.querySelector('.rs-ub-rows');
       USAGE_PARTS.forEach((p, i) => {
@@ -821,6 +939,8 @@
     }
     if (box.dataset.rsSig === sig) return;
     box.dataset.rsSig = sig;
+    const titleEl = box.querySelector('.rs-ub-title');
+    if (titleEl && titleEl.textContent !== 'Composição do último passo') titleEl.textContent = 'Composição do último passo';
     const bar = box.querySelector('.rs-ub-bar');
     const rows = Array.from(box.querySelectorAll('.rs-ub-row'));
     USAGE_PARTS.forEach((p, i) => {
@@ -861,9 +981,11 @@
     if (!hero) {
       hero = document.createElement('div');
       hero.className = 'rs-usage-hero';
-      hero.innerHTML = '<div class="rs-usage-ring"><svg viewBox="0 0 44 44" aria-hidden="true"><circle class="rs-ring-bg" cx="22" cy="22" r="18"></circle><circle class="rs-ring-fg" cx="22" cy="22" r="18"></circle></svg><div class="rs-usage-pct"></div></div><div class="rs-usage-meta"><div class="rs-usage-kicker">Contexto da sessão</div><div class="rs-usage-title"></div><div class="rs-usage-sub"></div></div>';
+      hero.innerHTML = '<div class="rs-usage-ring"><svg viewBox="0 0 44 44" aria-hidden="true"><circle class="rs-ring-bg" cx="22" cy="22" r="18"></circle><circle class="rs-ring-fg" cx="22" cy="22" r="18"></circle></svg><div class="rs-usage-pct"></div></div><div class="rs-usage-meta"><div class="rs-usage-kicker">Contexto atual</div><div class="rs-usage-title"></div><div class="rs-usage-sub"></div></div>';
       usage.prepend(hero);
     }
+    const heroKicker = hero.querySelector('.rs-usage-kicker');
+    if (heroKicker && heroKicker.textContent !== 'Contexto atual') heroKicker.textContent = 'Contexto atual';
     if (hero.dataset.rsSig !== sig) {
       hero.dataset.rsSig = sig;
       const c = 2 * Math.PI * 18;
@@ -886,6 +1008,7 @@
       }
     }
     ensureUsageBreakdown(usage, data);
+    ensureUsageSession(usage);
   }
   function ensureCornerPanel() {
     const rp = document.getElementById('review-panel');
@@ -946,7 +1069,7 @@
   function ensureUi() {
     // Pausa o observer durante o proprio ensure: escritas do painel nao reagendam o loop.
     if (uiObserver) uiObserver.disconnect();
-    try { ensureUiInner(); } finally { if (uiObserver && uiObserverHost) uiObserver.observe(uiObserverHost, { childList: true, subtree: true, characterData: true }); }
+    try { ensureUiInner(); } finally { if (uiObserver && uiObserverHost) uiObserver.observe(uiObserverHost, { childList: true, subtree: true }); }
   }
   function ensureUiInner() {
     ensureQueued = false;
@@ -1076,7 +1199,8 @@
   const startObserver = () => {
     const host = document.getElementById('root') || document.body;
     uiObserverHost = host;
-    observer.observe(host, { childList: true, subtree: true, characterData: true });
+    // childList apenas: streaming de texto (characterData) nao cria painel nem requer ensure.
+    observer.observe(host, { childList: true, subtree: true });
     queueEnsure();
     // Carrega a imagem personalizada do perfil (se houver) para o papel de parede.
     loadCustomWallpaper(false);
@@ -1087,6 +1211,12 @@
   setTimeout(queueEnsure, 2500);
   // Vigia leve: alguns ambientes pausam rAF/observers com a janela em segundo plano.
   setInterval(() => { if (document.querySelector('.settings-screen')) ensureUi(); }, 1200);
+  // Contexto aberto: o streaming pode alterar so texto (sem childList); revalida o
+  // acumulado da sessao a cada 4s (o fetch interno ja tem cache de 4s).
+  setInterval(() => {
+    if (document.hidden) return;
+    if (document.querySelector('[data-slot="session-usage-content"]')) ensureUi();
+  }, 4000);
 
   window.ResenhaPersonalizacao = {
     get state() { return Object.assign({}, state); },

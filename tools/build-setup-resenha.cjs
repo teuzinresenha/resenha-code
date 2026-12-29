@@ -401,6 +401,18 @@ async function main() {
     // ---------- 2.1 Identidade do payload ----------
     applyBrandOverlay(stage);
 
+    // A versao exibida pelo app (app.getVersion) vem do package.json do Electron; o
+    // instalador usa Program.Version do C#. Mantem os dois sempre iguais no build.
+    const setupVersion = (fs.readFileSync(source, 'utf8').match(/public const string Version = "([^"]+)"/) || [])[1];
+    if (!setupVersion) fail('versao nao encontrada em ' + source);
+    const appPackagePath = path.join(stage, 'electron', 'resources', 'app', 'package.json');
+    const appPackage = JSON.parse(fs.readFileSync(appPackagePath, 'utf8'));
+    if (appPackage.version !== setupVersion) {
+      log('package.json do app:', appPackage.version, '->', setupVersion);
+      appPackage.version = setupVersion;
+      fs.writeFileSync(appPackagePath, JSON.stringify(appPackage, null, 2) + '\n');
+    }
+
     // O antivirus do host pode bloquear a leitura de referencias de skills de pentest
     // (arquivos de payload); elas saem do payload em vez de quebrar o zip. Fora de
     // runtime/defaults/skills, arquivo ilegivel falha o build.

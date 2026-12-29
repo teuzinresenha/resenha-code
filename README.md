@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/teuzinresenha/resenha-code/releases"><img alt="Versão" src="https://img.shields.io/badge/vers%C3%A3o-1.0.1%20beta-0a84ff?style=for-the-badge" /></a>
+  <a href="https://github.com/teuzinresenha/resenha-code/releases"><img alt="Versão" src="https://img.shields.io/badge/vers%C3%A3o-1.0.2%20beta-0a84ff?style=for-the-badge" /></a>
   <img alt="Status" src="https://img.shields.io/badge/status-em%20fase%20de%20testes-ff9f0a?style=for-the-badge" />
   <img alt="Plataforma" src="https://img.shields.io/badge/Windows-10%20%2F%2011-111827?style=for-the-badge&logo=windows11&logoColor=white" />
   <a href="LICENSE"><img alt="Licença" src="https://img.shields.io/badge/licen%C3%A7a-MIT-30d158?style=for-the-badge" /></a>
@@ -28,7 +28,7 @@
 ---
 
 > [!IMPORTANT]
-> **Versão 1.0.0 — em fase de testes (beta).** O Resenha Code está em desenvolvimento ativo e sendo
+> **Versão 1.0.2 — em fase de testes (beta).** O Resenha Code está em desenvolvimento ativo e sendo
 > testado no dia a dia. Recursos podem mudar, bugs podem aparecer e o instalador ainda não tem
 > assinatura digital. Se algo quebrar, abra uma [issue](https://github.com/teuzinresenha/resenha-code/issues)
 > com o máximo de detalhes possível — sua ajuda é o que faz o projeto evoluir.
@@ -60,7 +60,8 @@ com os dados vivendo na própria máquina. Nada aqui é oficial do OpenCode.
 | --- | --- |
 | **Tudo em um só app** | Chat, edição de projetos, terminal, navegador e revisão de código no mesmo lugar, sem ficar pulando entre janelas. |
 | **Visual que dá gosto de usar** | Interface em vidro inspirada no macOS, 8 papéis de parede, tema claro/escuro/automático, animações ajustáveis e sua própria foto de fundo. |
-| **Contexto transparente** | O painel de Contexto mostra o uso da sessão, o limite, a composição do consumo por tipo de token e qual parte está consumindo mais — com porcentagem. |
+| **Contexto transparente** | O painel de Contexto mostra o contexto atual, o **consumo total da sessão** (soma real de todos os passos, com custo e janela estimada), a composição do último passo por tipo de token e qual parte está consumindo mais — com porcentagem. |
+| **Missões à vista** | Quando o agente organiza uma tarefa em etapas com `todowrite`, uma barra estilo Claude mostra o progresso `X/Y`, a etapa atual e a lista de missões com checkmarks. |
 | **Agentes que dividem o trabalho** | Um agente principal coordena 19 agentes de etapa (pesquisa, código, UI, roteiro, vídeo, revisão) conforme a tarefa. |
 | **Rede sob controle** | Ligue o WARP, rotacione o IP com um clique, use auto-rotação quando o limite gratuito chegar ou volte para a internet normal. |
 | **Privacidade por padrão** | Perfil, conversas e configurações ficam na sua máquina, em pastas próprias. O ditado roda localmente, sem enviar áudio para a nuvem. |
@@ -73,11 +74,13 @@ com os dados vivendo na própria máquina. Nada aqui é oficial do OpenCode.
 
 - **Agente principal + subagentes**: `master` como persona padrão e 19 agentes especializados em planejamento, pesquisa, programação, design, roteiro, produção de vídeo, revisão e segurança.
 - **Biblioteca de skills**: milhares de instruções prontas (incluídas no instalador) com roteamento automático por tarefa e MCP local `resenha skill`.
+- **Skills inteligente**: descreva a tarefa no modal **Skills** ou em **Extensões → Habilidades** e a biblioteca pontua e ordena as skills mais relevantes (com score de relevância), usando o mesmo motor do roteador do MCP.
+- **Barra de Missões**: em tarefas de várias etapas o agente mantém a lista via `todowrite` (flag `experimental.todo` ligada no perfil); o overlay mostra no topo uma barra estilo Claude com progresso `X/Y`, preenchimento, etapa atual, lista expansível e some sozinha alguns segundos após concluir.
 - **Biblioteca de Jailbreak**: o botão **Jailbreak** lista os `.txt` da pasta `jailbreaks` do projeto; **Importar de Downloads** copia um `.txt` salvo em Downloads para essa pasta; **Ativar jailbreak** anexa o texto ao `AGENTS.md` do perfil e recarrega o serviço. Selecionar um arquivo apenas o carrega no editor — a ativação só acontece ao clicar em **Ativar jailbreak**. **Desativar** restaura o `AGENTS.md` base.
-- **Painel da sessão**: aba **Contexto** com resumo de tokens, custo, mensagens, limite de contexto e composição detalhada do consumo; abas **Revisão**, **Navegador** e **Terminal** no mesmo painel lateral.
-- **Contexto em detalhe**: anel de uso, total de tokens, maior consumidor em destaque, barra proporcional, porcentagem e valor de cada categoria (cache de leitura, entrada, raciocínio, saída e cache de escrita), tokens restantes e média por mensagem.
+- **Painel da sessão**: aba **Contexto** com resumo do último passo, **consumo total da sessão** (entrada, saída, raciocínio, cache leitura/escrita, custo e janela estimada) e composição detalhada do último passo; abas **Revisão**, **Navegador** e **Terminal** no mesmo painel lateral.
+- **Contexto em detalhe**: **Contexto atual** com anel de uso, total do último passo, modelo, mensagens e limite; **Consumo total da sessão** acumulado via API local (`session.tokens` + `context/usage`), com barra segmentada, porcentagem e valor de cada categoria, taxa de reaproveitamento de cache e janela estimada; **Composição do último passo** com maior consumidor em destaque, tokens restantes e média por mensagem.
 - **Atalho direto**: `Ctrl + Alt + C` abre/fecha o painel de Contexto.
-- **Compositor com ações rápidas**: botão **Rede** (método WARP, Tor, VPN ou comando próprio), `Rotacionar IP`, `Auto-rotação`, `Internet normal`, `Criar Jailbreak`, `+ Melhorar` (reescreve o prompt), `Desfazer`, biblioteca de `Jailbreak`, biblioteca de prompts e microfone para ditado.
+- **Compositor com ações rápidas**: cada barra começa pelo botão **Rede** (método WARP, Tor, VPN ou comando próprio) e pelo chip de estado da rede (os dois abrem o painel ancorado no botão clicado), seguidos de `Rotacionar IP`, `Auto-rotação`, `Internet normal`, `Criar Jailbreak`, `+ Melhorar` (reescreve o prompt), `Desfazer`, biblioteca de `Jailbreak`, biblioteca de prompts e microfone para ditado.
 - **Atualização automática**: ao abrir, o app consulta o último release estável no GitHub; se houver versão nova, aparece um botão **Atualizar vX** na barra do compositor. O clique baixa o instalador, confere o SHA-256, instala em silêncio e reabre o app — conversas e configurações ficam intactas.
 - **Entrada de contexto**: botões de nova aba para Contexto, Revisão, Navegador, Terminal e abrir arquivo do projeto.
 - **Terminal e navegador integrados**, com endereço em português e visual combinando com o tema.
@@ -98,8 +101,8 @@ com os dados vivendo na própria máquina. Nada aqui é oficial do OpenCode.
 
 ### Rede e conectividade
 
-- **Rede / Rotacionar IP**: escolha o método (Cloudflare WARP, Tor, VPN detectada ou comando próprio) e troque o IP de saída com um clique.
-- **Auto-rotação**: daemon AutoWARP incluído, que acompanha limites de provedor e troca o IP automaticamente quando necessário, enviando a continuação da mensagem.
+- **Rede / Rotacionar IP**: o botão **Rede** aparece no início de cada barra do compositor e, junto com o chip de estado, abre o painel de métodos (Cloudflare WARP, Rede Tor, VPN detectada ou comando próprio) ancorado no botão clicado; escolha o método e troque o IP de saída com um clique.
+- **Auto-rotação**: daemon AutoWARP incluído, que descobre o serviço local vivo (inclusive `~/.local/state/opencode/service-spikercode.json`), acompanha limites de provedor, limpa a trava de espera e o estado `free-limit` do `drafts.sqlite`, troca o IP automaticamente, envia a continuação da mensagem e destrava o compositor sozinho — com botão manual **Já rotacionei · destravar compositor** no painel de limite grátis e fechamento automático do diálogo de upsell.
 - **Internet normal**: encerra proxy/WARP e usa a conexão direta do PC.
 - **Rede Tor** (opcional, com Tor Browser instalado) e detecção de VPNs conhecidas para usar o método de rotação disponível.
 - **Comando próprio**: use um comando do seu ambiente para trocar o IP.
@@ -114,7 +117,7 @@ com os dados vivendo na própria máquina. Nada aqui é oficial do OpenCode.
 
 | | |
 | --- | --- |
-| **Versão** | `1.0.1` (beta) |
+| **Versão** | `1.0.2` (beta) |
 | **Status** | Em fase de testes — desenvolvimento ativo |
 | **Lançamento** | Dezembro de 2026 |
 | **Sistema** | Windows 10 / 11 x64 |

@@ -137,6 +137,22 @@ function embedMcpServer(paths) {
   }
 }
 
+// Recursos experimentais do motor usados pelo app: todowrite (barra de Missoes do overlay).
+function configureExperimental(paths) {
+  const file = path.join(paths.config, 'opencode.json');
+  if (!fs.existsSync(file)) return;
+  let data;
+  try { data = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return; }
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return;
+  const before = JSON.stringify(data);
+  if (!data.experimental || typeof data.experimental !== 'object' || Array.isArray(data.experimental)) data.experimental = {};
+  if (data.experimental.todo !== true) data.experimental.todo = true;
+  if (JSON.stringify(data) !== before) {
+    fs.writeFileSync(file + '.tmp', JSON.stringify(data, null, 2) + '\n');
+    fs.renameSync(file + '.tmp', file);
+  }
+}
+
 // Fixa o agente master como padrao do perfil e desabilita build/plan no motor. Os agentes
 // de etapa ficam mode subagent: nao aparecem no seletor do compositor (so master aparece) e
 // sao delegados pelo master via ferramenta subagent ou chats paralelos pela API local.
@@ -228,15 +244,16 @@ function initialize(paths) {
   const defaults = path.join(paths.install, 'runtime', 'defaults');
   const agentsTarget = path.join(paths.config, 'AGENTS.md');
   const agentsDefault = path.join(defaults, 'AGENTS.md');
-  // Boots antigos migram uma vez para o boot v9: MCP unico resenha skill, seletor do
+  // Boots antigos migram uma vez para o boot v10: MCP unico resenha skill, seletor do
   // compositor so com master (agentes de etapa mode subagent, delegados pelo master),
   // orquestracao em chats paralelos com revisao cruzada, skills obrigatorias para todos
-  // os agentes, configuracoes nas telas nativas (Preferencias/Aparencia) e painel Rede com
-  // Tor por proxy HTTP e VPN detectada (WARP/Mullvad/IVPN/Proton/Kaspersky).
+  // os agentes, configuracoes nas telas nativas (Preferencias/Aparencia), painel Rede com
+  // Tor por proxy HTTP e VPN detectada (WARP/Mullvad/IVPN/Proton/Kaspersky) e barra de
+  // Missoes via todowrite (experimental.todo).
   // O bloco de jailbreak ativo e preservado.
   let agentsText = '';
   if (fs.existsSync(agentsTarget)) { try { agentsText = fs.readFileSync(agentsTarget, 'utf8'); } catch {} }
-  const oldBoot = !!agentsText && !agentsText.includes('RESENHA-BOOT:9');
+  const oldBoot = !!agentsText && !agentsText.includes('RESENHA-BOOT:10');
   if (!agentsText || oldBoot) {
     let next = fs.existsSync(agentsDefault) ? fs.readFileSync(agentsDefault, 'utf8') : '';
     if (oldBoot) {
@@ -311,8 +328,10 @@ function initialize(paths) {
   if (!fs.existsSync(baseConfig) && !fs.existsSync(path.join(paths.config, 'opencode.jsonc'))) {
     fs.writeFileSync(baseConfig, JSON.stringify({}, null, 2) + '\n');
   }
-  // Aponta o MCP local unico: resenha skill (node + runtime/resenha-mcp.cjs), que agrega as
-  // ferramentas nativas e o pacote SKW. Remove registros legados de builds anteriores.
+  // Habilita o todowrite (barra de Missoes) e aponta o MCP local unico: resenha skill
+  // (node + runtime/resenha-mcp.cjs), que agrega as ferramentas nativas e o pacote SKW.
+  // Remove registros legados de builds anteriores.
+  configureExperimental(paths);
   embedMcpServer(paths);
   configureAgents(paths);
   if (savedEffort) { try { applyEffort(paths.config, savedEffort); } catch {} }
@@ -376,10 +395,13 @@ function environment(paths) {
     RESENHA_PROFILE_ROOT: paths.profile,
     RESENHA_CONFIG_ROOT: paths.config
   };
+  const flags = new Set(String(env.OPENCODE_FLAGS || '').split(/[,\s]+/).map(flag => flag.trim()).filter(Boolean));
+  flags.add('todo');
+  env.OPENCODE_FLAGS = [...flags].join(',');
   for (const name of ['OPENCODE_CONFIG', 'OPENCODE_CONFIG_CONTENT', 'OPENCODE_DESKTOP_TEST_ROOT', 'OPENCODE_SERVER_URL', 'OPENCODE_DESKTOP_USER_DATA']) {
     delete env[name];
   }
   return env;
 }
 
-module.exports = { VERSION, APP_ID, CONFIG_DIRNAME, DEFAULT_PORT, SERVICE_FILE, MCP_NAME, SKW_MCP_NAME, LEGACY_MCP_NAMES, LEGACY_THEME_FILES, LEGACY_PLUGIN_FILES, STAGE_AGENTS, resolvePaths, initialize, environment, copyMissing, copyOverwrite, embedMcpServer, configureAgents, normalizeAgentModes, applyEffort };
+module.exports = { VERSION, APP_ID, CONFIG_DIRNAME, DEFAULT_PORT, SERVICE_FILE, MCP_NAME, SKW_MCP_NAME, LEGACY_MCP_NAMES, LEGACY_THEME_FILES, LEGACY_PLUGIN_FILES, STAGE_AGENTS, resolvePaths, initialize, environment, copyMissing, copyOverwrite, embedMcpServer, configureExperimental, configureAgents, normalizeAgentModes, applyEffort };

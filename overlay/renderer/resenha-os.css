@@ -3131,3 +3131,113 @@ html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel .rs-ub-fo
   color: var(--rs-text-3);
   font-variant-numeric: tabular-nums;
 }
+
+/* Contexto: consumo total da sessao (todos os passos). */
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel .rs-usage-session {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 13px 14px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--rs-border-soft);
+  background:
+    radial-gradient(120% 160% at 100% 0%, rgb(var(--rs-accent-rgb, 10 132 255) / .12), transparent 62%),
+    var(--rs-soft-card);
+  color: var(--rs-text);
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel .rs-us-head { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel .rs-us-kicker {
+  font-size: 10px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase;
+  color: var(--rs-accent-text, var(--rs-text-2));
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel .rs-us-total {
+  font-size: 20px; font-weight: 700; letter-spacing: -.02em; line-height: 1.15;
+  color: var(--rs-text); font-variant-numeric: tabular-nums;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel .rs-us-sub {
+  font-size: 11.5px; line-height: 1.35; color: var(--rs-text-2); overflow-wrap: anywhere;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel .rs-us-bar {
+  display: flex; width: 100%; height: 8px; border-radius: 999px; overflow: hidden; background: var(--rs-track);
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel .rs-us-seg { display: block; height: 100%; flex: none; transition: width .32s ease; }
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel .rs-us-rows { display: flex; flex-direction: column; gap: 6px; }
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel .rs-us-row {
+  display: grid; grid-template-columns: 7px minmax(70px, 1fr) auto 52px; align-items: center; gap: 7px;
+  font-size: 11.5px; line-height: 1.25; color: var(--rs-text-2); font-variant-numeric: tabular-nums;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel .rs-us-dot { width: 7px; height: 7px; border-radius: 50%; }
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel .rs-us-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel .rs-us-value { text-align: right; color: var(--rs-text-2); }
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel .rs-us-pct { text-align: right; font-size: 10.5px; color: var(--rs-text-2); }
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel .rs-us-foot {
+  padding-top: 9px; border-top: 1px solid var(--rs-hairline);
+  font-size: 10.5px; line-height: 1.4; color: var(--rs-text-3); font-variant-numeric: tabular-nums;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel .rs-usage-session[data-state="loading"] .rs-us-total,
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel .rs-usage-session[data-state="error"] .rs-us-total { opacity: .55; }
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel .rs-usage-session[data-state="loading"] :is(.rs-us-bar, .rs-us-rows, .rs-us-foot),
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] #review-panel .rs-usage-session[data-state="error"] :is(.rs-us-bar, .rs-us-rows, .rs-us-foot) { display: none; }
+
+/* Rede: chip de estado clicavel. */
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-tools .resenha-proxy { cursor: pointer !important; }
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-tools .resenha-proxy:hover {
+  background: var(--rs-fill-hover) !important;
+  border-color: var(--rs-border-strong) !important;
+  color: var(--rs-text) !important;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-tools .resenha-proxy:focus-visible {
+  outline: 2px solid rgb(var(--rs-accent-rgb) / .65) !important;
+  outline-offset: 2px;
+}
+
+/* Barra de Missoes (estilo Claude) no tema infinity. */
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-missions {
+  color: var(--rs-text);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, .055), transparent 120px),
+    var(--rs-pane-strong);
+  border: 1px solid var(--rs-border);
+  border-radius: calc(var(--rs-radius, 16px) + 2px);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, .42), inset 0 1px 0 rgba(255, 255, 255, .07);
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-missions-head:hover { background: var(--rs-fill) !important; }
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-missions-title { color: var(--rs-text-3); font-weight: 650; }
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-missions[data-state="done"] .resenha-missions-title { color: #30d158; }
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-missions-count { color: var(--rs-text); }
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-missions-track { background: var(--rs-track); }
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-missions-fill { background: var(--rs-accent); }
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-missions[data-state="done"] .resenha-missions-fill { background: #30d158; }
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-missions-pct,
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-missions-chevron { color: var(--rs-text-3); }
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-missions-current { color: var(--rs-text); }
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-missions-dot { background: #ff9f0a; }
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-missions-dot[data-status="in_progress"] { background: var(--rs-accent); box-shadow: 0 0 0 3px rgb(var(--rs-accent-rgb) / .22); }
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-missions-dot[data-status="completed"] { background: #30d158; }
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-missions-list { border-top-color: var(--rs-hairline); }
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-missions-item { color: var(--rs-text); }
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-missions-glyph { color: var(--rs-text-3); }
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-missions-item[data-status="completed"] :is(.resenha-missions-glyph) { color: #30d158; }
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-missions-item[data-status="completed"] .resenha-missions-item-text { color: var(--rs-text-3); }
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-missions-item[data-status="in_progress"] { background: rgb(var(--rs-accent-rgb) / .12); }
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-missions-item[data-status="in_progress"] .resenha-missions-glyph { color: var(--rs-accent-text); }
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-missions-item[data-status="cancelled"] .resenha-missions-item-text { color: var(--rs-text-3); }
+
+/* Destravar compositor e Skills inteligente no tema infinity. */
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-unlock {
+  border-color: rgb(var(--rs-accent-rgb) / .42);
+  background: rgb(var(--rs-accent-rgb) / .12);
+  color: var(--rs-accent-text);
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] .resenha-unlock:hover { background: rgb(var(--rs-accent-rgb) / .22); }
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] :is(.resenha-sk-smart-badge, .resenha-ext-smart-badge) {
+  border-color: rgb(var(--rs-accent-rgb) / .34);
+  background: rgb(var(--rs-accent-rgb) / .12);
+  color: var(--rs-accent-text);
+}
+html[data-rs-skin="apple"][data-resenha-skin="infinity"] :is(.resenha-sk-score, .resenha-ext-score) {
+  border-color: rgb(var(--rs-accent-rgb) / .34);
+  background: rgb(var(--rs-accent-rgb) / .12);
+  color: var(--rs-accent-text);
+}

@@ -14,6 +14,7 @@ const createSettings=require(path.join(root,'runtime','agents-settings.cjs'));
 const { createLibrary }=require(path.join(root,'runtime','jailbreaks.cjs'));
 const projectLib=require(path.join(root,'runtime','project.cjs'));
 const skillsLib=require(path.join(root,'runtime','resenha-skills.cjs'));
+const freeLimitReset=require(path.join(root,'runtime','free-limit-reset.cjs'));
 const speech=require(path.join(root,'runtime','speech.cjs'));
 const paths=globalThis.resenhaPaths;
 const { SERVICE_FILE }=require(path.join(root,'runtime','paths.cjs'));
@@ -592,6 +593,148 @@ ipcMain.handle('resenha:auto-warp-set', async (event, value) => {
   if (saved.enabled) await ensureAutoWarpDaemon();
   else await stopAutoWarpDaemon();
   return { enabled: saved.enabled, daemon: !!autoWarpDaemonPid() };
+});
+
+// Destrava o compositor quando o limite grátis já passou: remove o `free-limit` persistido
+// pelo Persist.global do renderer (tabela state de drafts.sqlite) e recarrega a janela para
+// o store em memória reler o snapshot sem o painel de limite.
+ipcMain.handle('resenha:clear-free-limit', async (event, options) => {
+  check(event);
+  const result = freeLimitReset.clearFreeLimit({ profileRoot: paths.profile });
+  const reload = options?.reload !== false;
+  if (reload) {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    if (win && !win.isDestroyed()) {
+      setTimeout(() => { try { if (!win.isDestroyed()) win.webContents.reload(); } catch {} }, 140);
+    }
+  }
+  return { ...result, reload };
+});
+
+// O daemon AutoWARP limpa o free-limit no SQLite ao enviar a continuação; o renderer vivo
+// ainda tem o painel em memória. Quando o contador de continuações sobe, recarrega a janela
+// se o painel de limite estiver na tela (o painel substitui o compositor e some no reload).
+const autoWarpStateFile = path.join(autoWarpStateDir(), 'state.json');
+function autoWarpContinuations() {
+  try {
+    const value = Number(JSON.parse(fs.readFileSync(autoWarpStateFile, 'utf8'))?.stats?.continuations);
+    return Number.isFinite(value) ? value : 0;
+  } catch { return 0; }
+}
+let autoWarpSeenContinuations = autoWarpContinuations();
+async function unlockFreeLimitWindowsAfterContinuation() {
+  const current = autoWarpContinuations();
+  if (current <= autoWarpSeenContinuations) return;
+  autoWarpSeenContinuations = current;
+  for (const win of BrowserWindow.getAllWindows()) {
+    if (!win || win.isDestroyed()) continue;
+    try {
+      const hasPanel = await win.webContents.executeJavaScript(
+        "!!document.querySelector('[data-component=\"session-free-limit\"]')", true
+      ).catch(() => false);
+      if (hasPanel && !win.isDestroyed()) win.webContents.reload();
+    } catch {}
+  }
+}
+setInterval(() => { unlockFreeLimitWindowsAfterContinuation().catch(() => {}); }, 2500).unref?.();
+
+// Consumo total da sessão + contexto estimado da janela (painel Contexto do overlay).
+const SESSION_ID_RE = /^[A-Za-z0-9_-]{8,128}$/;
+function checkSessionId(value) {
+  const id = typeof value === 'string' ? value.trim() : '';
+  if (!SESSION_ID_RE.test(id)) throw new Error('Sessão inválida.');
+  return id;
+}
+function unwrapData(value) {
+  if (value && typeof value === 'object' && 'data' in value && value.data !== undefined) return value.data;
+  return value;
+}
+ipcMain.handle('resenha:context-usage', async (event, request) => {
+  check(event);
+  const id = checkSessionId(request?.sessionId);
+  const [sessionRes, usageRes] = await Promise.allSettled([
+    api('/api/session/' + encodeURIComponent(id), 'GET', undefined, 8000),
+    api('/api/experimental/session/' + encodeURIComponent(id) + '/context/usage', 'GET', undefined, 8000)
+  ]);
+  const session = sessionRes.status === 'fulfilled' ? unwrapData(sessionRes.value) : null;
+  const usage = usageRes.status === 'fulfilled' ? unwrapData(usageRes.value) : null;
+  if (!session && !usage) {
+    throw new Error(sessionRes.reason?.message || usageRes.reason?.message || 'Não foi possível ler o consumo da sessão.');
+  }
+  return {
+    sessionId: id,
+    session: session ? {
+      id: session.id,
+      title: session.title || '',
+      tokens: session.tokens || null,
+      cost: Number(session.cost) || 0,
+      time: session.time || null
+    } : null,
+    usage: usage ? { ...usage } : null,
+    fetchedAt: Date.now()
+  };
+});
+
+// Missões da sessão: lista da última chamada concluída da ferramenta `todowrite`
+// (experimental.todo), lida das mensagens do assistente (mais recente primeiro).
+const TODOS_STATUSES = new Set(['pending', 'in_progress', 'completed', 'cancelled']);
+const todosCache = new Map();
+function parseTodosFromMessages(messages) {
+  const ordered = (Array.isArray(messages) ? messages : []).slice().sort((a, b) => (b?.time?.created || 0) - (a?.time?.created || 0));
+  let foundPart = null;
+  let foundMessage = null;
+  for (const message of ordered) {
+    if (!message || (message.type && message.type !== 'assistant')) continue;
+    const content = Array.isArray(message.content) ? message.content : [];
+    for (let i = content.length - 1; i >= 0; i--) {
+      const part = content[i];
+      if (part && part.type === 'tool' && part.name === 'todowrite' && part.state?.status === 'completed' && Array.isArray(part.state?.input?.todos)) {
+        foundPart = part;
+        foundMessage = message;
+        break;
+      }
+    }
+    if (foundPart) break;
+  }
+  if (!foundPart) return null;
+  const todos = foundPart.state.input.todos.flatMap(item => {
+    if (!item || typeof item !== 'object' || typeof item.content !== 'string' || !item.content.trim()) return [];
+    return [{ content: item.content.trim(), status: TODOS_STATUSES.has(item.status) ? item.status : 'pending' }];
+  });
+  return { todos, updatedAt: foundMessage?.time?.created || 0, messageId: foundMessage?.id || '', callId: foundPart.id || '' };
+}
+ipcMain.handle('resenha:session-todos', async (event, request) => {
+  check(event);
+  const id = checkSessionId(request?.sessionId);
+  const cached = todosCache.get(id);
+  if (request?.force !== true && cached && Date.now() - cached.at < 1500) return cached.value;
+  const json = await api('/api/session/' + encodeURIComponent(id) + '/message?order=desc&limit=24&type=assistant', 'GET', undefined, 8000);
+  const messages = Array.isArray(json) ? json : Array.isArray(json?.data) ? json.data : [];
+  const parsed = parseTodosFromMessages(messages);
+  const value = parsed
+    ? { sessionId: id, todos: parsed.todos, updatedAt: parsed.updatedAt, messageId: parsed.messageId, callId: parsed.callId }
+    : { sessionId: id, todos: [], updatedAt: 0, messageId: '', callId: '' };
+  todosCache.set(id, { at: Date.now(), value });
+  if (todosCache.size > 40) todosCache.delete(todosCache.keys().next().value);
+  return value;
+});
+
+// Skills inteligente: pontua e ordena a biblioteca pela tarefa descrita (mesmo scoring do
+// roteador/MCP skill_router_suggest e skill_search).
+ipcMain.handle('resenha:skills-suggest', async (event, request) => {
+  check(event);
+  const query = typeof request?.query === 'string' ? request.query.trim().slice(0, 500) : '';
+  const limit = Math.max(1, Math.min(24, Number(request?.limit) || 12));
+  if (!query) return { query, items: [] };
+  const installSkills = path.join(root, 'runtime', 'defaults', 'skills');
+  const hits = skillsLib.searchSkills(query, limit).map(({ skill, score }) => ({
+    id: skill.id,
+    name: skill.name || skill.id,
+    description: String(skill.description || '').replace(/\s+/g, ' ').trim().slice(0, 220),
+    score,
+    source: String(skill.dir || '').startsWith(installSkills) ? 'install' : 'config'
+  }));
+  return { query, items: hits };
 });
 
 // Skills nativas: lista a instalacao + pasta do usuario e abre o SKILL.md ou a pasta no Explorador.

@@ -1276,3 +1276,115 @@ html[data-resenha-bg="tropa"]{
   --border-base:rgba(255,255,255,.10) !important; --border-weak-base:rgba(255,255,255,.06) !important;
   --icon-base:#d9dde2 !important; --accent-base:#e6ebf0 !important;
 }
+
+/* ---------- Rede: chip de estado clicavel (abre o painel) e pill no inicio de cada barra ---------- */
+.resenha-tools .resenha-proxy { cursor: pointer; }
+.resenha-tools .resenha-proxy:hover { border-color: var(--resenha-line-strong); color: var(--resenha-ink); }
+.resenha-tools .resenha-proxy:focus-visible { outline: 2px solid rgba(230, 238, 248, .65); outline-offset: 2px; }
+.resenha-tools .resenha-net-pill { flex: 0 0 auto; }
+
+/* ---------- Missoes (barra estilo Claude) ---------- */
+.resenha-missions {
+  position: fixed;
+  top: 54px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(600px, calc(100vw - 300px));
+  min-width: 280px;
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  color: var(--resenha-ink, #f5f5f7);
+  background: rgba(10, 13, 19, .92);
+  border: 1px solid var(--resenha-line-strong, rgba(255, 255, 255, .16));
+  border-radius: 14px;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, .48), inset 0 1px 0 rgba(255, 255, 255, .08);
+  font-family: ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  -webkit-app-region: no-drag;
+  overflow: hidden;
+  animation: resenha-missions-in .22s ease both;
+}
+.resenha-missions[hidden] { display: none !important; }
+@keyframes resenha-missions-in { from { opacity: 0; transform: translate(-50%, -6px); } to { opacity: 1; transform: translate(-50%, 0); } }
+.resenha-missions-head {
+  display: flex; align-items: center; gap: 9px;
+  width: 100%;
+  padding: 9px 12px;
+  border: 0 !important; border-radius: 0 !important;
+  background: transparent !important;
+  color: inherit !important;
+  font: inherit !important;
+  cursor: pointer;
+  text-align: left;
+}
+.resenha-missions-head:hover { background: rgba(255, 255, 255, .05) !important; }
+.resenha-missions-title { font-size: 11.5px; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; color: var(--resenha-muted, #9aa3ad); white-space: nowrap; }
+.resenha-missions[data-state="done"] .resenha-missions-title { color: var(--resenha-ok, #9fe3c3); }
+.resenha-missions-count { font: 650 11px/1 ui-monospace, Consolas, monospace; color: var(--resenha-ink, #f5f5f7); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.resenha-missions-track { flex: 1 1 auto; height: 6px; min-width: 60px; border-radius: 999px; background: rgba(255, 255, 255, .10); overflow: hidden; }
+.resenha-missions-fill { display: block; height: 100%; width: 0%; border-radius: inherit; background: linear-gradient(90deg, #6ea8ff, #9fe3c3); transition: width .3s ease; }
+.resenha-missions[data-state="done"] .resenha-missions-fill { background: #30d158; }
+.resenha-missions-pct { font: 600 10.5px/1 ui-monospace, Consolas, monospace; color: var(--resenha-muted, #9aa3ad); min-width: 32px; text-align: right; font-variant-numeric: tabular-nums; }
+.resenha-missions-chevron { color: var(--resenha-faint, #7f8791); font-size: 11px; transition: transform .15s ease; }
+.resenha-missions-current { display: flex; align-items: flex-start; gap: 8px; padding: 0 12px 9px; font-size: 12px; line-height: 1.4; color: var(--resenha-ink, #f5f5f7); }
+.resenha-missions-current[hidden] { display: none !important; }
+.resenha-missions-dot { width: 8px; height: 8px; margin-top: 4px; flex: none; border-radius: 50%; background: #ff9f0a; box-shadow: 0 0 0 3px rgba(255, 159, 10, .18); }
+.resenha-missions-dot[data-status="in_progress"] { background: #0a84ff; box-shadow: 0 0 0 3px rgba(10, 132, 255, .22); animation: resenha-missions-pulse 1.2s ease-in-out infinite; }
+.resenha-missions-dot[data-status="completed"] { background: #30d158; box-shadow: 0 0 0 3px rgba(48, 209, 88, .18); }
+.resenha-missions-dot[data-status="cancelled"] { background: #7f8791; box-shadow: none; }
+@keyframes resenha-missions-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
+.resenha-missions-current-text { min-width: 0; overflow-wrap: anywhere; }
+.resenha-missions-list { list-style: none; margin: 0; padding: 6px 10px 10px; display: flex; flex-direction: column; gap: 2px; max-height: 38vh; overflow-y: auto; border-top: 1px solid rgba(255, 255, 255, .08); scrollbar-width: thin; }
+.resenha-missions-list[hidden] { display: none !important; }
+.resenha-missions-item { display: flex; align-items: flex-start; gap: 8px; padding: 4px; border-radius: 7px; font-size: 12px; line-height: 1.4; color: var(--resenha-ink, #f5f5f7); }
+.resenha-missions-glyph { width: 14px; flex: none; text-align: center; font-size: 11px; line-height: 1.45; color: var(--resenha-faint, #7f8791); }
+.resenha-missions-item[data-status="completed"] .resenha-missions-glyph { color: #30d158; }
+.resenha-missions-item[data-status="completed"] .resenha-missions-item-text { color: var(--resenha-muted, #9aa3ad); text-decoration: line-through; text-decoration-color: rgba(154, 163, 173, .5); }
+.resenha-missions-item[data-status="in_progress"] { background: rgba(10, 132, 255, .10); }
+.resenha-missions-item[data-status="in_progress"] .resenha-missions-glyph { color: #0a84ff; }
+.resenha-missions-item[data-status="in_progress"] .resenha-missions-item-text { font-weight: 600; }
+.resenha-missions-item[data-status="cancelled"] .resenha-missions-item-text { color: var(--resenha-faint, #7f8791); text-decoration: line-through; }
+.resenha-missions-item-text { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 900px) { .resenha-missions { width: calc(100vw - 24px); top: 48px; } }
+
+/* ---------- Destravar compositor (limite gratis) ---------- */
+.resenha-unlock {
+  display: inline-flex; align-items: center; justify-content: center;
+  margin: 10px auto 0; padding: 7px 13px;
+  border: 1px solid rgba(159, 227, 195, .42); border-radius: 999px;
+  background: rgba(159, 227, 195, .12); color: var(--resenha-ok, #9fe3c3);
+  font: 600 11.5px/1.2 ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  cursor: pointer;
+}
+.resenha-unlock:hover { background: rgba(159, 227, 195, .22); }
+.resenha-unlock:disabled { opacity: .6; cursor: wait; }
+
+/* ---------- Skills inteligente ---------- */
+.resenha-sk-smart, .resenha-ext-smart { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 8px; }
+.resenha-ext-smart { margin: 2px 0 4px; }
+.resenha-sk-smart-badge, .resenha-ext-smart-badge {
+  display: inline-flex; align-items: center; height: 26px; padding: 0 9px;
+  border-radius: 999px; border: 1px solid rgba(169, 214, 234, .35);
+  background: rgba(169, 214, 234, .10); color: var(--resenha-accent-2, #a9d6ea);
+  font: 650 10px/1 ui-sans-serif, system-ui, "Segoe UI", sans-serif; letter-spacing: .05em; text-transform: uppercase; white-space: nowrap;
+}
+.resenha-modal .resenha-sk-suggest, .resenha-ext-smart-input {
+  flex: 1 1 260px; min-width: 0; height: 30px; box-sizing: border-box; padding: 0 11px;
+  border: 1px solid var(--resenha-line, rgba(255, 255, 255, .14)); border-radius: 9px;
+  background: rgba(255, 255, 255, .045); color: var(--resenha-ink, #f5f5f7);
+  font: 500 12px/1.3 ui-sans-serif, system-ui, "Segoe UI", sans-serif; outline: none;
+}
+.resenha-ext-smart-input { height: 32px; font-size: 12.5px; }
+.resenha-modal .resenha-sk-suggest::placeholder, .resenha-ext-smart-input::placeholder { color: rgba(255, 255, 255, .38); }
+.resenha-modal .resenha-sk-suggest:focus, .resenha-ext-smart-input:focus { border-color: rgba(255, 255, 255, .34); background: rgba(255, 255, 255, .07); }
+.resenha-modal .resenha-sk-smart button { padding: 6px 10px; font-size: 11px; }
+.resenha-ext-smart button { color: var(--resenha-ink, #f5f5f7); background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .16); border-radius: 8px; padding: 6px 12px; font: 550 12px/1.35 ui-sans-serif, system-ui, "Segoe UI", sans-serif; cursor: pointer; }
+.resenha-ext-smart button:hover { background: rgba(255, 255, 255, .12); border-color: rgba(255, 255, 255, .32); }
+.resenha-sk-smart button:disabled, .resenha-ext-smart button:disabled { opacity: .55; cursor: wait; }
+.resenha-sk-smart button[hidden], .resenha-ext-smart button[hidden] { display: none !important; }
+.resenha-sk-score, .resenha-ext-score {
+  display: inline-flex; align-items: center; padding: 1px 6px; border-radius: 999px;
+  background: rgba(159, 227, 195, .12); border: 1px solid rgba(159, 227, 195, .30);
+  color: var(--resenha-ok, #9fe3c3); font: 650 9.5px/1.5 ui-sans-serif, system-ui, sans-serif; letter-spacing: .02em; white-space: nowrap;
+}
+.resenha-ext-score { margin-right: 2px; }

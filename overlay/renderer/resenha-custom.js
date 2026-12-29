@@ -452,6 +452,12 @@
         <button type="button" class="resenha-sk-open-folder" data-target="config" title="Abrir a pasta de skills do usuário">Pasta do usuário</button>
         <button type="button" class="resenha-sk-refresh" title="Reler as pastas de skills">Atualizar</button>
       </div>
+      <div class="resenha-sk-smart">
+        <span class="resenha-sk-smart-badge">Skills inteligente</span>
+        <input class="resenha-sk-suggest" type="search" placeholder="Descreva a tarefa: ex. criar cheat externo em Unity, crackear APK, montar UI…" aria-label="Descrever a tarefa para sugerir skills" autocomplete="off">
+        <button type="button" class="resenha-sk-suggest-btn">Sugerir</button>
+        <button type="button" class="resenha-sk-suggest-clear" hidden>Limpar</button>
+      </div>
       <p class="resenha-sk-count" role="status">Carregando skills…</p>
       <ul class="resenha-sk-list" role="list" aria-label="Skills"></ul>
       <footer class="resenha-sk-footer">
@@ -463,30 +469,60 @@
     const count = dialog.querySelector('.resenha-sk-count');
     const btnRefresh = dialog.querySelector('.resenha-sk-refresh');
     const btnClose = dialog.querySelector('.resenha-sk-close');
+    const suggestInput = dialog.querySelector('.resenha-sk-suggest');
+    const suggestBtn = dialog.querySelector('.resenha-sk-suggest-btn');
+    const suggestClear = dialog.querySelector('.resenha-sk-suggest-clear');
     let skills = [];
     let busy = false;
+    let suggestIds = null;
+    let suggestScores = new Map();
+    let suggestBusy = false;
+    let suggestError = '';
+    let suggestTimer = 0;
+    let searchTimer = 0;
+    let suggestSeq = 0;
 
     function render() {
       if (!list) return;
       list.replaceChildren();
       const terms = normalizeText(search.value.trim()).split(/\s+/).filter(Boolean);
-      const matched = skills.filter(skill => {
+      const smart = Array.isArray(suggestIds);
+      let pool = skills;
+      if (smart) {
+        const byId = new Map(skills.map(skill => [skill.id, skill]));
+        pool = suggestIds.map(id => byId.get(id)).filter(Boolean);
+      }
+      const matched = pool.filter(skill => {
         if (!terms.length) return true;
         const haystack = normalizeText([skill.name, skill.id, skill.description].join(' '));
         return terms.every(term => haystack.includes(term));
       });
       const shown = matched.slice(0, SKILLS_RENDER_CAP);
-      count.textContent = (terms.length ? matched.length + ' de ' + skills.length : String(skills.length))
-        + (skills.length === 1 ? ' skill' : ' skills')
-        + (terms.length ? ' · filtro: ' + search.value.trim() : '')
-        + (matched.length > shown.length ? ' · mostrando as ' + shown.length + ' primeiras' : '');
+      let prefix = terms.length ? matched.length + ' de ' + skills.length : String(skills.length);
+      if (suggestBusy) prefix = 'Skills inteligente: analisando a tarefa…';
+      else if (suggestError) prefix = 'Skills inteligente falhou: ' + suggestError;
+      else if (smart) prefix = 'Skills inteligente: ' + matched.length + ' sugest' + (matched.length === 1 ? 'ão' : 'ões') + ' para “' + suggestInput.value.trim().slice(0, 60) + '”';
+      count.textContent = prefix
+        + (smart || suggestBusy || suggestError ? '' : (skills.length === 1 ? ' skill' : ' skills'))
+        + (terms.length && !suggestBusy && !suggestError ? ' · filtro: ' + search.value.trim() : '')
+        + (matched.length > shown.length && !suggestBusy ? ' · mostrando as ' + shown.length + ' primeiras' : '');
+      if (suggestBusy) {
+        const loading = document.createElement('li');
+        loading.className = 'resenha-sk-empty';
+        loading.textContent = 'Analisando a tarefa…';
+        list.append(loading);
+        return;
+      }
       if (!shown.length) {
         const empty = document.createElement('li');
         empty.className = 'resenha-sk-empty';
-        empty.textContent = skills.length ? 'Nenhuma skill corresponde ao filtro.' : 'Nenhuma skill encontrada nas pastas de skills.';
+        empty.textContent = smart
+          ? 'Nenhuma skill sugerida para essa tarefa' + (terms.length ? ' com o filtro atual' : '') + '.'
+          : skills.length ? 'Nenhuma skill corresponde ao filtro.' : 'Nenhuma skill encontrada nas pastas de skills.';
         list.append(empty);
         return;
       }
+      const maxScore = smart ? Math.max(1, ...matched.map(skill => suggestScores.get(skill.id) || 0)) : 1;
       for (const skill of shown) {
         const item = document.createElement('li');
         item.className = 'resenha-sk-item';
@@ -504,6 +540,14 @@
           desc.className = 'resenha-sk-desc';
           desc.textContent = skill.description;
           main.append(desc);
+        }
+        if (smart) {
+          const score = suggestScores.get(skill.id) || 0;
+          const badge = document.createElement('span');
+          badge.className = 'resenha-sk-score';
+          badge.textContent = 'relevância ' + Math.round((score / maxScore) * 100) + '%';
+          badge.title = 'Pontuação da Skills inteligente: ' + score;
+          id.append(' · ', badge);
         }
         const actions = document.createElement('div');
         actions.className = 'resenha-sk-actions';
@@ -544,7 +588,65 @@
       }
     }
 
-    search.oninput = render;
+    async function runSuggest() {
+      const query = String(suggestInput.value || '').trim();
+      if (!query) { clearSuggest(); return; }
+      if (typeof api.skillsSuggest !== 'function') {
+        suggestError = 'indisponível neste build';
+        render();
+        return;
+      }
+      const seq = ++suggestSeq;
+      suggestBusy = true;
+      suggestError = '';
+      render();
+      try {
+        const result = await api.skillsSuggest({ query, limit: 16 });
+        if (seq !== suggestSeq || String(suggestInput.value || '').trim() !== query) return;
+        const items = Array.isArray(result?.items) ? result.items : [];
+        suggestIds = items.map(item => item.id);
+        suggestScores = new Map(items.map(item => [item.id, item.score]));
+        if (suggestClear) suggestClear.hidden = false;
+      } catch (error) {
+        if (seq !== suggestSeq) return;
+        suggestError = error?.message || String(error);
+        suggestIds = [];
+        suggestScores = new Map();
+      } finally {
+        if (seq === suggestSeq) {
+          suggestBusy = false;
+          render();
+        }
+      }
+    }
+    function clearSuggest() {
+      clearTimeout(suggestTimer);
+      suggestSeq++;
+      suggestIds = null;
+      suggestScores = new Map();
+      suggestBusy = false;
+      suggestError = '';
+      if (suggestClear) suggestClear.hidden = true;
+      render();
+    }
+
+    search.oninput = () => { clearTimeout(searchTimer); searchTimer = setTimeout(render, 90); };
+    if (suggestBtn) suggestBtn.onclick = () => runSuggest();
+    if (suggestClear) suggestClear.onclick = () => { suggestInput.value = ''; clearSuggest(); };
+    if (suggestInput) {
+      suggestInput.oninput = () => {
+        clearTimeout(suggestTimer);
+        const value = suggestInput.value.trim();
+        if (!value) { clearSuggest(); return; }
+        suggestTimer = setTimeout(runSuggest, 420);
+      };
+      suggestInput.onkeydown = event => {
+        if (event.key !== 'Enter') return;
+        event.preventDefault();
+        clearTimeout(suggestTimer);
+        runSuggest();
+      };
+    }
     btnRefresh.onclick = () => load();
     btnClose.hidden = !!host;
     btnClose.onclick = () => closeModal(dialog);
@@ -898,8 +1000,9 @@
     if (restore && document.activeElement !== restore) restore.value = value?.ipRestore || '';
   }
 
-  function placeNetPanel(panel, pill) {
-    const rect = pill.getBoundingClientRect();
+  function placeNetPanel(panel, anchor) {
+    if (!panel || !anchor) return;
+    const rect = anchor.getBoundingClientRect();
     const width = Math.min(340, Math.max(220, window.innerWidth - 16));
     panel.style.width = width + 'px';
     panel.style.left = Math.max(8, Math.min(window.innerWidth - width - 8, rect.right - width)) + 'px';
@@ -907,27 +1010,49 @@
     panel.style.bottom = Math.max(8, window.innerHeight - rect.top + 8) + 'px';
   }
 
-  let netPill = null;
+  let netAnchor = null;
+  function setNetExpanded(open) {
+    document.querySelectorAll('.resenha-net-pill, .resenha-proxy').forEach(el => el.setAttribute('aria-expanded', String(open)));
+  }
+  function closeNetPanel() {
+    const panel = document.querySelector('.resenha-net-panel');
+    if (panel && !panel.hidden) panel.hidden = true;
+    const root = document.querySelector('.resenha-net');
+    if (root) root.dataset.open = 'false';
+    netAnchor = null;
+    setNetExpanded(false);
+  }
+  function openNetPanel(anchor) {
+    const panel = document.querySelector('.resenha-net-panel');
+    const root = document.querySelector('.resenha-net');
+    if (!panel || !root || !anchor) return;
+    netAnchor = anchor;
+    root.dataset.open = 'true';
+    placeNetPanel(panel, anchor);
+    panel.hidden = false;
+    setNetExpanded(true);
+    syncNetPanel(settings);
+    warpStatus();
+  }
+  function toggleNetPanel(anchor) {
+    const panel = document.querySelector('.resenha-net-panel');
+    if (!panel) return;
+    if (panel.hidden) openNetPanel(anchor);
+    else closeNetPanel();
+  }
+  window.addEventListener('resize', () => {
+    const panel = document.querySelector('.resenha-net-panel');
+    if (panel && !panel.hidden && netAnchor && netAnchor.isConnected) placeNetPanel(panel, netAnchor);
+  });
 
   function wireNet(root) {
-    const pill = root.querySelector('.resenha-net-pill');
-    const panel = root.querySelector('.resenha-net-panel');
-    netPill = pill;
-    pill.onclick = () => {
-      const open = panel.hidden;
-      if (open) placeNetPanel(panel, pill);
-      panel.hidden = !open;
-      pill.setAttribute('aria-expanded', String(open));
-      root.dataset.open = String(open);
-      if (open) { syncNetPanel(settings); warpStatus(); }
-    };
-    window.addEventListener('resize', () => { if (!panel.hidden && netPill) placeNetPanel(panel, netPill); });
     root.querySelectorAll('input[name="resenha-net-method"]').forEach(radio => {
       radio.onchange = async () => {
         if (!radio.checked) return;
         try {
           const previous = settings?.ipMethod || '';
           apply(await api.save({ ipMethod: radio.value }));
+          syncNetPanel(settings);
           const proxied = method => method === 'tor' || method === 'warp';
           const needsRestart = proxied(radio.value) || proxied(previous);
           toast('Método de rede: ' + radio.closest('label').textContent.trim() + '.' + (needsRestart ? ' Reinicie o Resenha Code para o motor usar o novo caminho de rede.' : ''));
@@ -954,6 +1079,7 @@
           ipCommand: root.querySelector('.resenha-net-cmd').value,
           ipRestore: root.querySelector('.resenha-net-restore').value
         }));
+        syncNetPanel(settings);
         toast('Comando de troca de IP salvo.');
       } catch (error) { toast(error.message || String(error)); }
       finally { button.disabled = false; }
@@ -963,7 +1089,7 @@
       button.disabled = true;
       try {
         const result = await api.torChoose();
-        if (!result?.canceled) { apply(result.settings); toast('Tor selecionado: ' + result.path); await warpStatus(); }
+        if (!result?.canceled) { apply(result.settings); syncNetPanel(settings); toast('Tor selecionado: ' + result.path); await warpStatus(); }
       } catch (error) { toast(error.message || String(error)); }
       finally { button.disabled = false; }
     };
@@ -975,7 +1101,7 @@
     });
   }
 
-    function mountNet() {
+  function mountNet() {
     if (document.querySelector('.resenha-net')) return;
     const root = document.createElement('div');
     root.className = 'resenha-net';
@@ -1004,23 +1130,21 @@
           <label>Comando de restauração<input class="resenha-net-restore" type="text" spellcheck="false" placeholder="ex.: meu-rotador.exe --restore"></label>
           <div class="resenha-net-downloads"><button type="button" class="resenha-net-savecmd">Salvar comando</button></div>
         </div>
-      </div>
-      <button type="button" class="resenha-net-pill" aria-expanded="false" aria-haspopup="true" hidden title="Escolher método de troca de IP (WARP / Tor / VPN / comando)">
-        <span class="resenha-net-label">Rede</span><span class="resenha-net-state">...</span>
-      </button>`;
+      </div>`;
     document.body.append(root);
     wireNet(root);
     if (settings) syncNetPanel(settings);
-    applyAutoWarpButtons();
   }
   document.addEventListener('click', event => {
     const root = document.querySelector('.resenha-net');
     if (!root || root.dataset.open !== 'true') return;
-    if (event.target instanceof Element && event.target.closest('.resenha-net-panel, .resenha-net-pill')) return;
-    const panel = root.querySelector('.resenha-net-panel');
-    if (panel) panel.hidden = true;
-    root.dataset.open = 'false';
-    document.querySelector('.resenha-net-pill')?.setAttribute('aria-expanded', 'false');
+    if (event.target instanceof Element && event.target.closest('.resenha-net-panel, .resenha-net-pill, .resenha-proxy')) return;
+    closeNetPanel();
+  }, true);
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape') return;
+    const panel = document.querySelector('.resenha-net-panel');
+    if (panel && !panel.hidden) closeNetPanel();
   }, true);
 
   // ---------------------------------------------------------------- Auto WARP
@@ -1142,7 +1266,13 @@
   // olhar só a última linha perdia o gatilho. A chave é o data-message-id (userMessageID)
   // da linha, que muda a cada continuação enviada.
   function checkAutoWarp() {
-    if (!autoWarpEnabled || autoWarpDaemon || autoWarpBusy) return;
+    if (!autoWarpEnabled) return;
+    if (autoWarpDaemon) {
+      // O daemon cuida da rotação e da continuação pela API; aqui só fecha o diálogo de upsell.
+      if (document.querySelector('[data-component="dialog-stack"]')) dismissUpsell();
+      return;
+    }
+    if (autoWarpBusy) return;
     const rows = timelineRows();
     if (!rows.length) return;
     let match = null, matchIndex = -1;
@@ -1244,6 +1374,190 @@
       autoWarpBusy = false;
       applyAutoWarpButtons();
     }
+  }
+
+  // ---------------------------------------------------------------- Missões (barra estilo Claude)
+  // Lê a última chamada concluída da ferramenta `todowrite` (experimental.todo) da sessão
+  // ativa pelo IPC resenha:session-todos e mostra progresso, etapa atual e lista expansível.
+  const MISSIONS_POLL_MS = 2500;
+  const MISSIONS_DONE_HIDE_MS = 7000;
+  const missions = { sessionId: '', todos: [], updatedAt: 0, expanded: true, busy: false, sig: '', hiddenForSig: '', hideTimer: 0 };
+
+  function currentSessionId() {
+    const fromLocation = (String(location.hash || '') + ' ' + String(location.pathname || '') + ' ' + String(location.search || '')).match(/ses_[A-Za-z0-9]{8,}/);
+    if (fromLocation) return fromLocation[0];
+    const link = document.querySelector('a[href*="/session/ses_"][aria-current="page"], a[href*="/session/ses_"][data-active="true"]');
+    const fromLink = link && String(link.getAttribute('href') || '').match(/ses_[A-Za-z0-9]{8,}/);
+    return fromLink ? fromLink[0] : '';
+  }
+
+  function mountMissions() {
+    if (document.querySelector('.resenha-missions')) return;
+    const root = document.createElement('section');
+    root.className = 'resenha-missions';
+    root.hidden = true;
+    root.setAttribute('data-component', 'resenha-missions');
+    root.setAttribute('aria-label', 'Missões da sessão');
+    root.innerHTML = `
+      <button type="button" class="resenha-missions-head" aria-expanded="true">
+        <span class="resenha-missions-title">Missões</span>
+        <span class="resenha-missions-count">0/0</span>
+        <span class="resenha-missions-track" aria-hidden="true"><span class="resenha-missions-fill"></span></span>
+        <span class="resenha-missions-pct">0%</span>
+        <span class="resenha-missions-chevron" aria-hidden="true">▾</span>
+      </button>
+      <div class="resenha-missions-current"><span class="resenha-missions-dot" aria-hidden="true"></span><span class="resenha-missions-current-text"></span></div>
+      <ul class="resenha-missions-list" role="list"></ul>`;
+    root.querySelector('.resenha-missions-head').onclick = () => {
+      missions.expanded = !missions.expanded;
+      const root = document.querySelector('.resenha-missions');
+      if (root) renderMissions(root);
+    };
+    document.body.append(root);
+  }
+
+  function bestMissionTodo(todos) {
+    return todos.find(t => t.status === 'in_progress') || todos.find(t => t.status === 'pending') || todos[todos.length - 1] || null;
+  }
+
+  function renderMissions(root) {
+    if (!root) root = document.querySelector('.resenha-missions');
+    if (!root) return;
+    const todos = missions.todos;
+    const total = todos.length;
+    if (!total) { root.hidden = true; return; }
+    const completed = todos.filter(t => t.status === 'completed').length;
+    const finished = todos.filter(t => t.status === 'completed' || t.status === 'cancelled').length;
+    const allDone = finished >= total;
+    const pct = Math.round((finished / total) * 100);
+    const current = allDone ? null : bestMissionTodo(todos);
+    if (missions.hiddenForSig && missions.hiddenForSig === missions.sig) { root.hidden = true; return; }
+    root.hidden = false;
+    root.dataset.state = allDone ? 'done' : 'active';
+    if (allDone) {
+      const sig = missions.sig;
+      clearTimeout(missions.hideTimer);
+      missions.hideTimer = setTimeout(() => {
+        missions.hiddenForSig = sig;
+        const el = document.querySelector('.resenha-missions');
+        if (el && missions.sig === sig) el.hidden = true;
+      }, MISSIONS_DONE_HIDE_MS);
+    } else {
+      clearTimeout(missions.hideTimer);
+    }
+    const head = root.querySelector('.resenha-missions-head');
+    if (head) head.setAttribute('aria-expanded', String(missions.expanded));
+    root.querySelector('.resenha-missions-title').textContent = allDone ? 'Missões concluídas' : 'Missões';
+    root.querySelector('.resenha-missions-count').textContent = completed + '/' + total;
+    root.querySelector('.resenha-missions-fill').style.width = pct + '%';
+    root.querySelector('.resenha-missions-pct').textContent = pct + '%';
+    root.querySelector('.resenha-missions-chevron').style.transform = missions.expanded ? '' : 'rotate(-90deg)';
+    const curEl = root.querySelector('.resenha-missions-current');
+    const dot = curEl.querySelector('.resenha-missions-dot');
+    const curText = curEl.querySelector('.resenha-missions-current-text');
+    if (allDone) {
+      curEl.hidden = false;
+      curEl.dataset.status = 'completed';
+      dot.dataset.status = 'completed';
+      curText.textContent = 'Todas as missões foram concluídas.';
+    } else if (current) {
+      curEl.hidden = false;
+      curEl.dataset.status = current.status;
+      dot.dataset.status = current.status;
+      curText.textContent = current.content;
+    } else {
+      curEl.hidden = true;
+    }
+    const list = root.querySelector('.resenha-missions-list');
+    const listHidden = !missions.expanded || allDone;
+    list.hidden = listHidden;
+    if (!listHidden) {
+      list.replaceChildren();
+      const frag = document.createDocumentFragment();
+      for (const todo of todos) {
+        const li = document.createElement('li');
+        li.className = 'resenha-missions-item';
+        li.dataset.status = todo.status;
+        const glyph = document.createElement('span');
+        glyph.className = 'resenha-missions-glyph';
+        glyph.setAttribute('aria-hidden', 'true');
+        glyph.textContent = todo.status === 'completed' ? '✓' : todo.status === 'cancelled' ? '×' : todo.status === 'in_progress' ? '●' : '○';
+        const text = document.createElement('span');
+        text.className = 'resenha-missions-item-text';
+        text.textContent = todo.content;
+        li.append(glyph, text);
+        frag.append(li);
+      }
+      list.append(frag);
+    }
+  }
+
+  async function refreshMissions() {
+    if (typeof api.sessionTodos !== 'function') return;
+    if (document.visibilityState !== 'visible') return;
+    const sessionId = currentSessionId();
+    const root = document.querySelector('.resenha-missions');
+    if (!sessionId) {
+      missions.sessionId = '';
+      missions.todos = [];
+      missions.sig = '';
+      if (root) root.hidden = true;
+      return;
+    }
+    if (missions.busy) return;
+    missions.busy = true;
+    try {
+      const result = await api.sessionTodos({ sessionId });
+      if (sessionId !== currentSessionId()) return;
+      const todos = Array.isArray(result?.todos) ? result.todos : [];
+      const sig = sessionId + '|' + (result?.callId || result?.updatedAt || '') + '|' + todos.map(t => t.status + ':' + t.content).join('\n');
+      if (sig !== missions.sig) {
+        const prevSession = missions.sessionId;
+        missions.sessionId = sessionId;
+        missions.todos = todos;
+        missions.updatedAt = result?.updatedAt || 0;
+        missions.sig = sig;
+        if (prevSession !== sessionId) { missions.expanded = true; missions.hiddenForSig = ''; }
+        if (missions.hiddenForSig && missions.hiddenForSig !== sig) missions.hiddenForSig = '';
+        clearTimeout(missions.hideTimer);
+        renderMissions(root);
+      }
+    } catch {
+      // silencioso: a sessão pode ter acabado de trocar ou o serviço reiniciado
+    } finally {
+      missions.busy = false;
+    }
+  }
+
+  // ---------------------------------------------------------------- Destravar limite grátis
+  // O painel nativo `session-free-limit` substitui o compositor enquanto resetAt > agora.
+  // Este botão limpa o estado persistido (drafts.sqlite) e recarrega a janela; com o daemon
+  // AutoWARP ativo o main também recarrega sozinho depois que a continuação é enviada.
+  function ensureFreeLimitUnlock() {
+    const panel = document.querySelector('[data-component="session-free-limit"]');
+    if (!panel || typeof api.clearFreeLimit !== 'function') return;
+    if (panel.querySelector('.resenha-unlock')) return;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'resenha-unlock';
+    button.textContent = 'Já rotacionei · destravar compositor';
+    button.title = 'Limpa o bloqueio de limite grátis persistido e recarrega a janela para liberar o compositor';
+    button.onclick = async () => {
+      if (button.dataset.busy === '1') return;
+      button.dataset.busy = '1';
+      button.disabled = true;
+      button.textContent = 'Destravando…';
+      try {
+        const result = await api.clearFreeLimit({ reload: true });
+        if (result && result.error) toast('Não foi possível limpar o bloqueio: ' + result.error);
+      } catch (error) {
+        button.dataset.busy = '0';
+        button.disabled = false;
+        button.textContent = 'Já rotacionei · destravar compositor';
+        toast('Não foi possível destravar: ' + (error?.message || String(error)));
+      }
+    };
+    panel.append(button);
   }
 
   // ---------------------------------------------------------------- Ditado por voz (microfone)
@@ -1942,7 +2256,10 @@
     { target: 'skills-install', label: 'Abrir pasta de habilidades', test: /^(habilidades|skills)$/i }
   ];
   const EXT_SKILLS_PAGE = 120;
-  const extSkills = { status: 'idle', list: [], error: '', query: '', limit: EXT_SKILLS_PAGE, sig: '' };
+  const extSkills = {
+    status: 'idle', list: [], error: '', query: '', limit: EXT_SKILLS_PAGE, sig: '',
+    smartQuery: '', smartIds: [], smartScores: {}, smartApplied: false, smartBusy: false, smartError: '', smartTimer: 0
+  };
 
   function extTabsRoot() {
     return document.querySelector('.settings-extensions-tabs');
@@ -1990,8 +2307,13 @@
 
   function filteredExtSkills() {
     const query = extSkills.query.trim().toLowerCase();
-    if (!query) return extSkills.list;
-    return extSkills.list.filter(skill => ((skill.name || '') + ' ' + (skill.id || '') + ' ' + (skill.description || '')).toLowerCase().includes(query));
+    let base = extSkills.list;
+    if (extSkills.smartApplied) {
+      const byId = new Map(extSkills.list.map(skill => [skill.id, skill]));
+      base = extSkills.smartIds.map(id => byId.get(id)).filter(Boolean);
+    }
+    if (!query) return base;
+    return base.filter(skill => ((skill.name || '') + ' ' + (skill.id || '') + ' ' + (skill.description || '')).toLowerCase().includes(query));
   }
 
   function extSkillIcon() {
@@ -2029,8 +2351,8 @@
     if (!listEl || !countEl || !moreEl) return;
     if (extSkills.status === 'error') {
       const sig = 'error:' + extSkills.error;
-      if (extSkills.sig !== sig) {
-        extSkills.sig = sig;
+      if ((block.dataset.rsExtSig || '') !== sig) {
+        block.dataset.rsExtSig = sig;
         listEl.replaceChildren();
         const err = document.createElement('div');
         err.className = 'resenha-ext-empty';
@@ -2047,9 +2369,13 @@
     }
     const filtered = filteredExtSkills();
     const shown = filtered.slice(0, extSkills.limit);
-    const countText = filtered.length === extSkills.list.length
+    const smartActive = extSkills.smartApplied && !extSkills.smartError && !extSkills.smartBusy;
+    let countText = filtered.length === extSkills.list.length
       ? extSkills.list.length + ' habilidades'
       : filtered.length + ' de ' + extSkills.list.length;
+    if (extSkills.smartBusy) countText = 'Skills inteligente: analisando a tarefa…';
+    else if (extSkills.smartError) countText = 'Skills inteligente falhou: ' + extSkills.smartError;
+    else if (smartActive) countText = 'Skills inteligente: ' + filtered.length + ' sugest' + (filtered.length === 1 ? 'ão' : 'ões') + ' para “' + extSkills.smartQuery.slice(0, 56) + '”';
     if (countEl.textContent !== countText) countEl.textContent = countText;
     const moreHidden = filtered.length <= shown.length;
     if (moreEl.hidden !== moreHidden) moreEl.hidden = moreHidden;
@@ -2057,14 +2383,17 @@
       const moreText = 'Mostrar mais (' + (filtered.length - shown.length) + ')';
       if (moreEl.textContent !== moreText) moreEl.textContent = moreText;
     }
-    const sig = [extSkills.query.trim().toLowerCase(), extSkills.limit, extSkills.list.length, filtered.length].join('|');
-    if (extSkills.sig === sig) return;
-    extSkills.sig = sig;
+    const sig = [extSkills.query.trim().toLowerCase(), extSkills.limit, extSkills.list.length, filtered.length,
+      extSkills.smartApplied ? '1' : '0', extSkills.smartIds.join(','), extSkills.smartBusy ? '1' : '0', extSkills.smartError].join('|');
+    if ((block.dataset.rsExtSig || '') === sig) return;
+    block.dataset.rsExtSig = sig;
     listEl.replaceChildren();
     if (!shown.length) {
       const empty = document.createElement('div');
       empty.className = 'resenha-ext-empty';
-      empty.textContent = extSkills.list.length ? 'Nenhuma habilidade encontrada para "' + extSkills.query.trim() + '".' : 'Nenhuma habilidade instalada.';
+      empty.textContent = smartActive
+        ? 'Nenhuma habilidade sugerida pela Skills inteligente para "' + extSkills.smartQuery + '".'
+        : extSkills.list.length ? 'Nenhuma habilidade encontrada para "' + extSkills.query.trim() + '".' : 'Nenhuma habilidade instalada.';
       listEl.append(empty);
       return;
     }
@@ -2084,6 +2413,14 @@
       const source = document.createElement('span');
       source.className = 'resenha-ext-source';
       source.textContent = skill.source === 'config' ? 'usuário' : 'instalação';
+      if (smartActive) {
+        const score = extSkills.smartScores[skill.id] || 0;
+        const badge = document.createElement('span');
+        badge.className = 'resenha-ext-score';
+        badge.textContent = 'match ' + score;
+        badge.title = 'Pontuação da Skills inteligente para a tarefa descrita';
+        trailing.append(badge);
+      }
       const open = document.createElement('button');
       open.type = 'button';
       open.className = 'resenha-ext-row-btn';
@@ -2126,6 +2463,76 @@
       extSkills.limit += EXT_SKILLS_PAGE;
       renderExtSkills(block);
     });
+
+    const smartInput = block.querySelector('.resenha-ext-smart-input');
+    const smartBtn = block.querySelector('.resenha-ext-smart-btn');
+    const smartClear = block.querySelector('.resenha-ext-smart-clear');
+    const renderAllSmart = () => document.querySelectorAll('.resenha-ext-skills').forEach(renderExtSkills);
+    const clearSmart = () => {
+      clearTimeout(extSkills.smartTimer);
+      extSkills.smartQuery = '';
+      extSkills.smartIds = [];
+      extSkills.smartScores = {};
+      extSkills.smartApplied = false;
+      extSkills.smartBusy = false;
+      extSkills.smartError = '';
+      extSkills.limit = EXT_SKILLS_PAGE;
+      extSkills.sig = '';
+      if (smartInput) smartInput.value = '';
+      if (smartClear) smartClear.hidden = true;
+      renderAllSmart();
+    };
+    const runSmart = async () => {
+      const query = String(smartInput?.value || '').trim();
+      if (!query) { clearSmart(); return; }
+      if (typeof api.skillsSuggest !== 'function') {
+        extSkills.smartError = 'indisponível neste build';
+        extSkills.sig = '';
+        renderAllSmart();
+        return;
+      }
+      extSkills.smartQuery = query;
+      extSkills.smartApplied = false;
+      extSkills.smartBusy = true;
+      extSkills.smartError = '';
+      extSkills.sig = '';
+      renderAllSmart();
+      try {
+        const result = await api.skillsSuggest({ query, limit: 16 });
+        if (String(smartInput?.value || '').trim() !== query) return;
+        const items = Array.isArray(result?.items) ? result.items : [];
+        extSkills.smartIds = items.map(item => item.id);
+        extSkills.smartScores = Object.fromEntries(items.map(item => [item.id, item.score]));
+        extSkills.smartApplied = true;
+        if (smartClear) smartClear.hidden = false;
+      } catch (error) {
+        extSkills.smartError = error?.message || String(error);
+        extSkills.smartIds = [];
+        extSkills.smartScores = {};
+        extSkills.smartApplied = false;
+      } finally {
+        if (extSkills.smartQuery === query) extSkills.smartBusy = false;
+        extSkills.limit = EXT_SKILLS_PAGE;
+        extSkills.sig = '';
+        renderAllSmart();
+      }
+    };
+    if (smartBtn) smartBtn.addEventListener('click', runSmart);
+    if (smartClear) smartClear.addEventListener('click', clearSmart);
+    if (smartInput) {
+      smartInput.addEventListener('input', () => {
+        clearTimeout(extSkills.smartTimer);
+        const value = smartInput.value.trim();
+        if (!value) { clearSmart(); return; }
+        extSkills.smartTimer = setTimeout(runSmart, 420);
+      });
+      smartInput.addEventListener('keydown', event => {
+        if (event.key !== 'Enter') return;
+        event.preventDefault();
+        clearTimeout(extSkills.smartTimer);
+        runSmart();
+      });
+    }
   }
 
   function createExtSkillsBlock() {
@@ -2140,6 +2547,12 @@
         <div class="resenha-ext-search"><input type="search" class="resenha-ext-search-input" placeholder="Buscar habilidade…" aria-label="Buscar habilidade" autocomplete="off" spellcheck="false"></div>
         <button type="button" class="resenha-ext-folder-btn" data-target="skills-install">Pasta da instalação</button>
         <button type="button" class="resenha-ext-folder-btn" data-target="skills-config">Pasta do usuário</button>
+      </div>
+      <div class="resenha-ext-smart">
+        <span class="resenha-ext-smart-badge">Skills inteligente</span>
+        <input type="search" class="resenha-ext-smart-input" placeholder="Descreva a tarefa e receba as habilidades certas…" aria-label="Descrever tarefa para Skills inteligente" autocomplete="off" spellcheck="false">
+        <button type="button" class="resenha-ext-smart-btn">Sugerir</button>
+        <button type="button" class="resenha-ext-smart-clear" hidden>Limpar</button>
       </div>
       <div data-component="settings-list" data-variant="catalog" class="resenha-ext-list"></div>
       <div class="resenha-ext-skills-foot"><button type="button" class="resenha-ext-more" hidden>Mostrar mais</button></div>`;
@@ -2496,6 +2909,13 @@
 
   function wire(bar) {
     // Rotacionar, auto-rotação e internet normal ficam na barrinha do compositor. O botão Rede também.
+    bar.querySelectorAll('.resenha-net-pill').forEach(b => { b.onclick = event => { event.stopPropagation(); toggleNetPanel(b); }; });
+    bar.querySelectorAll('.resenha-proxy').forEach(el => {
+      el.onclick = event => { event.stopPropagation(); toggleNetPanel(el); };
+      el.onkeydown = event => {
+        if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); toggleNetPanel(el); }
+      };
+    });
     bar.querySelectorAll('.resenha-rotate').forEach(b => { b.onclick = rotateWarp; });
     bar.querySelectorAll('.resenha-system').forEach(b => { b.onclick = useSystem; });
     bar.querySelectorAll('.resenha-autowarp').forEach(b => { b.onclick = toggleAutoWarp; });
@@ -2530,6 +2950,8 @@
   function mount() {
     mountWordmark();
     mountNet();
+    mountMissions();
+    ensureFreeLimitUnlock();
     refreshToolbarDensity();
     for (const composer of document.querySelectorAll('[data-component="composer"]')) {
       if (composer.querySelector('.resenha-tools')) continue;
@@ -2538,7 +2960,10 @@
       bar.setAttribute('role', 'toolbar');
       bar.setAttribute('aria-label', 'Resenha Code');
       bar.innerHTML = `
-        <span class="resenha-proxy" title="Estado da rede (WARP/Tor)">…</span>
+        <button type="button" class="resenha-net-pill" aria-expanded="false" aria-haspopup="true" title="Escolher método de troca de IP (WARP / Tor / VPN / comando)">
+          <span class="resenha-net-label">Rede</span><span class="resenha-net-state">...</span>
+        </button>
+        <span class="resenha-proxy" role="button" tabindex="0" aria-expanded="false" title="Estado da rede (WARP/Tor) — clique para trocar o método">…</span>
         <button type="button" class="resenha-update-pill" hidden title="Baixar e instalar atualização automaticamente e reabrir o app">Atualizar</button>
         <button type="button" class="resenha-rotate" title="Rotacionar o IP pelo método escolhido no botão Rede (na barra)">Rotacionar IP</button>
         <button type="button" class="resenha-autowarp" aria-pressed="false" title="Auto-rotação: ao aparecer a mensagem de limite grátis no chat, troca o IP pelo método escolhido e envia a continuação">Auto-rotação</button>
@@ -2549,7 +2974,6 @@
         <button type="button" class="resenha-jailbreak-lib" data-active="false" title="Biblioteca de jailbreaks do projeto e colar texto">Jailbreak</button>
 `;
       composer.prepend(bar);
-      if (netPill) { netPill.hidden = false; bar.append(netPill); }
       observeToolbar(bar);
       wire(bar);
       applyAutoWarpButtons();
@@ -2588,7 +3012,7 @@
     if (!scheduled) return;
     scheduled = false;
     if (mountObserver) mountObserver.disconnect();
-    try { mount(); } finally { if (mountObserver) mountObserver.observe(document.body, { childList: true, subtree: true, characterData: true }); }
+    try { mount(); } finally { if (mountObserver) mountObserver.observe(document.body, { childList: true, subtree: true }); }
   };
   mountObserver = new MutationObserver(() => {
     if (scheduled) return;
@@ -2598,14 +3022,19 @@
     setTimeout(mountNow, 120);
     scheduleAutoWarpCheck();
   });
-  mountObserver.observe(document.body, { childList: true, subtree: true, characterData: true });
+  // childList apenas: o streaming de texto mexe em characterData a cada token e nao muda
+  // nenhum componente que o mount precise recriar (custo alto por token).
+  mountObserver.observe(document.body, { childList: true, subtree: true });
 
   mount();
   api.get().then(value => { apply(value); checkUpdateOnStartup(); }).catch(error => toast(error.message || String(error)));
   api.autoWarpGet?.().then(value => { applyAutoWarp(!!value?.enabled, value); if (autoWarpEnabled) scheduleAutoWarpCheck(800); }).catch(() => {});
   waitForMotion();
-  setInterval(warpStatus, 15000);
-  setInterval(checkAutoWarp, 5000);
+  setInterval(() => { if (document.visibilityState === 'visible') warpStatus(); }, 15000);
+  setInterval(() => { if (document.visibilityState === 'visible') checkAutoWarp(); }, 5000);
+  setInterval(refreshMissions, MISSIONS_POLL_MS);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refreshMissions(); });
+  refreshMissions();
 
   window.addEventListener('error', event => { console.error('[Resenha] erro na página:', event.message); });
 })();

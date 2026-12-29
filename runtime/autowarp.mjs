@@ -9,9 +9,12 @@ import { execFile, spawn } from 'node:child_process';
 import http from 'node:http';
 import tls from 'node:tls';
 import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
 
+const require = createRequire(import.meta.url);
+const freeLimitReset = require('./free-limit-reset.cjs');
 const SCRIPT = fileURLToPath(import.meta.url);
-const VERSION = '1.0.1';
+const VERSION = '1.0.2';
 const HOME = os.homedir();
 const APPDATA = process.env.APPDATA || path.join(HOME, 'AppData', 'Roaming');
 const LOCALAPPDATA = process.env.LOCALAPPDATA || path.join(HOME, 'AppData', 'Local');
@@ -53,8 +56,12 @@ const LIMIT_PATTERNS = [
   /provider\.free-limit/i,
   /FreeUsageLimitError/i,
   /free usage limit/i,
+  /free limit reached/i,
+  /free usage (?:limit )?exceeded/i,
   /used today['’]?s free (?:messages|usage)/i,
-  /free (?:messages|quota|usage)\b[^\n]{0,60}\b(?:limit|reached|exhausted|exceeded)/i,
+  /free (?:messages|quota|usage|limit)\b[^\n]{0,60}\b(?:limit|reached|exhausted|exceeded)/i,
+  /usage limit reached/i,
+  /rate limit reached/i,
   /limite (?:de uso )?gratuit/i,
   /mensagens gratuitas[^\n]{0,40}(?:hoje|limite|esgotad)/i,
   /provedor (?:em espera at[eé]|atingiu um limite)/i,
@@ -174,17 +181,19 @@ function normalizeOrigin(raw) {
 // ---------- descoberta de serviços ----------
 function listServiceCandidates(cfg) {
   const files = new Set();
-  const addDir = dir => {
-    try { for (const name of fs.readdirSync(dir)) if (/^service.*\.json$/i.test(name)) files.add(path.join(dir, name)); } catch {}
+  const addDir = (dir, pattern = /^service.*\.json$/i) => {
+    try { for (const name of fs.readdirSync(dir)) if (pattern.test(name)) files.add(path.join(dir, name)); } catch {}
   };
   if (cfg.discovery !== 'listed') {
     // Isolado: so o perfil do Resenha Code. Nunca varre o state/config global de outro app.
-    try {
-      for (const app of fs.readdirSync(APPDATA).filter(name => name === 'ai.resenha.desktop')) {
-        addDir(path.join(APPDATA, app, 'xdg', 'state', 'opencode'));
-        addDir(path.join(APPDATA, app, 'xdg', 'config', 'opencode'));
-      }
-    } catch {}
+    const app = 'ai.resenha.desktop';
+    addDir(path.join(APPDATA, app, 'xdg', 'state', 'opencode'));
+    addDir(path.join(APPDATA, app, 'xdg', 'config', 'opencode'));
+    // Quando o serviço vivo foi iniciado fora do XDG do app (ex.: CLI avulso), o estado
+    // fica em ~/.local/state/opencode. Aceita só o arquivo do Resenha Code — nunca
+    // service.json de outro app (OpenCode Infinite/Rune) que divide a mesma pasta.
+    const localState = path.join(HOME, '.local', 'state', 'opencode');
+    addDir(localState, /^service-spikercode\.json$/i);
   }
   for (const f of cfg.serviceFiles || []) if (f) files.add(path.resolve(f));
   if (process.env.AUTOWARP_SERVICE_FILES) for (const f of process.env.AUTOWARP_SERVICE_FILES.split(';')) if (f.trim()) files.add(path.resolve(f.trim()));
@@ -225,9 +234,16 @@ async function probeInfo(origin, password) {
 async function discover(cfg) {
   const byOrigin = new Map();
   const cands = [];
+  const seen = new Set();
   for (const file of listServiceCandidates(cfg)) {
     const c = candidateFromFile(file);
-    if (c && !cands.some(x => x.origin === c.origin)) cands.push(c);
+    if (!c) continue;
+    // Vários arquivos podem apontar para a mesma porta (um antigo com senha velha, outro
+    // vivo): sonda todos e fica com o que de fato autentica no /api/info.
+    const dedupe = c.origin + '\u0000' + c.password;
+    if (seen.has(dedupe)) continue;
+    seen.add(dedupe);
+    cands.push(c);
   }
   const probes = await Promise.all(cands.map(async c => ({ c, info: await probeInfo(c.origin, c.password) })));
   for (const { c, info } of probes) {
@@ -545,6 +561,18 @@ async function scanServices(cfg, services, state, startedAt, queue) {
   }
 }
 
+function clearFreeLimitState(tag) {
+  try {
+    const result = freeLimitReset.clearFreeLimit();
+    if (result.cleared > 0) log(`${tag}: estado free-limit limpo no drafts.sqlite (${result.cleared} registro(s))`);
+    else if (result.error) log(`${tag}: aviso ao limpar free-limit: ${result.error}`);
+    return result;
+  } catch (e) {
+    log(`${tag}: aviso ao limpar free-limit: ${e.message}`);
+    return { cleared: 0, error: e.message };
+  }
+}
+
 async function handleEvent(cfg, state, ev) {
   const tag = `${ev.svc.label} · ${shortTitle(ev)}`;
   const streakKey = ev.key;
@@ -560,8 +588,10 @@ async function handleEvent(cfg, state, ev) {
       return;
     }
 
-    // 2) solta a trava de espera do provedor (se o fork tiver uma)
+    // 2) solta a trava de espera do provedor (se o fork tiver uma) e limpa o estado
+    // persistido do painel de limite grátis, para a UI destravar depois da rotação.
     clearProviderLimits(cfg, providerID);
+    clearFreeLimitState(tag);
 
     // 3) backoff quando o mesmo limite volta depois das nossas continuações
     const streak = state.streaks[streakKey] || 0;
@@ -614,6 +644,7 @@ async function handleEvent(cfg, state, ev) {
       try {
         const res = await api(ev.svc, 'POST', `/api/session/${ev.sessionId}/prompt`, { text: cfg.continuation }, 20000);
         if (res.ok) {
+          clearFreeLimitState(tag);
           state.stats.continuations = (state.stats.continuations || 0) + 1;
           state.streaks[streakKey] = streak + 1;
           log(`${tag}: continuação enviada com o IP ${ip}`);
