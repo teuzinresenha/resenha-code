@@ -2278,7 +2278,9 @@
         } else if (progress?.phase === 'installing') {
           live.textContent = 'Instalando a atualização v' + (progress.version || '') + ' — o app fecha e reabre sozinho.';
         } else if (progress?.phase === 'auto-available') {
-          live.textContent = 'Nova versão v' + (progress.latestVersion || '') + ' disponível: use o botão Atualizar na barra do compositor ou "Baixar e instalar" acima.';
+          live.textContent = 'Nova versão v' + (progress.latestVersion || '') + ' disponível: baixando em segundo plano; use o botão Atualizar na barra do compositor ou "Baixar e instalar" acima.';
+        } else if (progress?.phase === 'auto-waiting') {
+          live.textContent = 'Atualização v' + (progress.latestVersion || '') + ' baixada e conferida; será instalada automaticamente quando o app ficar ocioso (ou clique em Atualizar na barra).';
         } else if (progress?.phase === 'auto-found') {
           live.textContent = 'Baixando a atualização v' + (progress.latestVersion || '') + ' automaticamente…';
         } else if (progress?.phase === 'auto-retry') {
@@ -2350,7 +2352,7 @@
       <div data-component="settings-row">
         <div data-slot="settings-row-copy">
           <div data-slot="settings-row-title">Atualizar automaticamente ao abrir</div>
-          <div data-slot="settings-row-description">A cada abertura procura versão nova no GitHub; se houver, aparece um botão Atualizar na barra do compositor. Ao clicar, baixa, confere o SHA-256, instala e reabre o app atualizado sozinho. Desligado, só atualiza pelo botão acima.</div>
+          <div data-slot="settings-row-description">A cada abertura procura versão nova no GitHub e baixa em segundo plano; quando o app fica ocioso (sem sessão gerando e sem uso de teclado/mouse por 1 minuto), instala em silêncio e reabre sozinho. O botão Atualizar na barra instala na hora. Desligado, só atualiza pelo botão acima.</div>
         </div>
         <div data-slot="settings-row-control">
           <label data-component="switch" class="resenha-switch">
@@ -3174,9 +3176,9 @@
     if (!dispatchImagePaste(target, file)) toast('Não foi possível anexar a imagem colada.');
   }, true);
 
-  // O fluxo automatico roda no main (resenha-updates.js): ao abrir, procura release novo e,
-  // se houver, avisa aqui. O unico aviso na interface e um botao pequeno "Atualizar vX" na
-  // barra do compositor; o clique baixa, confere o SHA-256, instala em silencio e reabre.
+  // O fluxo automatico roda no main (resenha-updates.js): ao abrir, procura release novo,
+  // baixa em segundo plano e instala sozinho quando o app fica ocioso. O botao Atualizar vX
+  // na barra do compositor instala na hora; o instalador silencioso reabre o app atualizado.
   let startupUpdateChecked = false;
   let updatePillState = { visible: false, busy: false, version: '', label: 'Atualizar', title: 'Baixar e instalar atualização automaticamente e reabrir o app' };
   let updateInstallBusy = false;
@@ -3237,6 +3239,18 @@
         busy: false,
         label: version ? 'Atualizar v' + version : 'Atualizar',
         title: 'Baixar e instalar a atualização' + (version ? ' v' + version : '') + ' automaticamente e reabrir o app'
+      });
+      return;
+    }
+    if (phase === 'auto-waiting') {
+      const version = progress.latestVersion || updatePillState.version || '';
+      updatePillState.version = version;
+      updateInstallBusy = false;
+      setUpdatePill({
+        visible: true,
+        busy: false,
+        label: version ? 'Atualizar v' + version : 'Atualizar',
+        title: 'Instalar agora a atualização' + (version ? ' v' + version : '') + ' e reabrir o app; ela também é instalada sozinha quando o app fica ocioso'
       });
       return;
     }

@@ -14,7 +14,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const freeLimitReset = require('./free-limit-reset.cjs');
 const SCRIPT = fileURLToPath(import.meta.url);
-const VERSION = '1.0.2';
+const VERSION = '1.0.3';
 const HOME = os.homedir();
 const APPDATA = process.env.APPDATA || path.join(HOME, 'AppData', 'Roaming');
 const LOCALAPPDATA = process.env.LOCALAPPDATA || path.join(HOME, 'AppData', 'Local');
@@ -42,6 +42,11 @@ const DEFAULTS = {
   maxRotateAttempts: 12,
   rotateFailWaitMs: 15000,
   rotateCooldownMs: 12000,
+  // Depois de N continuações seguidas que voltam ao mesmo limite, pausa em vez de insistir
+  // a cada 60 s (o retryAfterMs do provedor define a espera, limitada por min/max).
+  maxLimitStreak: 8,
+  limitCooldownMinMs: 2 * 60_000,
+  limitCooldownMaxMs: 10 * 60_000,
   // Se o WARP estiver em modo DoH (conectado mas sem túnel), põe em modo túnel na troca.
   // No modo proxy HTTP do WARP (WarpProxy on port N) o modo é preservado: a sonda entra
   // pelo proxy e o Infinity/Resenha dependem dele para sair pelo WARP.
@@ -87,6 +92,22 @@ function isLimitError(cfg, error) {
   if (error.type === 'provider.free-limit') return true;
   const text = [error.type, error.message, error.response?.body].filter(Boolean).join('\n');
   return cfg.patterns.some(re => re.test(text));
+}
+
+function retryAfterMsOf(error) {
+  if (!error || typeof error !== 'object') return 0;
+  const direct = [error.retryAfterMs, error.data?.retryAfterMs, error.metadata?.retryAfterMs];
+  for (const value of direct) {
+    const n = Number(value);
+    if (Number.isFinite(n) && n > 0) return n;
+  }
+  if (typeof error.response?.body === 'string') {
+    try {
+      const n = Number(JSON.parse(error.response.body)?.retryAfterMs);
+      if (Number.isFinite(n) && n > 0) return n;
+    } catch {}
+  }
+  return 0;
 }
 
 // ---------- utilidades ----------
@@ -143,9 +164,9 @@ function isAlive(pid) {
 function readState() {
   try {
     const s = JSON.parse(fs.readFileSync(STATE_FILE, 'utf8'));
-    if (s && s.version === 1) { s.handled ||= {}; s.streaks ||= {}; s.lastEvents ||= []; s.stats ||= {}; s.services ||= []; return s; }
+    if (s && s.version === 1) { s.handled ||= {}; s.streaks ||= {}; s.cooldowns ||= {}; s.lastEvents ||= []; s.stats ||= {}; s.services ||= []; return s; }
   } catch {}
-  return { version: 1, handled: {}, streaks: {}, lastEvents: [], stats: { detected: 0, rotations: 0, continuations: 0, failures: 0 }, heartbeat: 0, services: [] };
+  return { version: 1, handled: {}, streaks: {}, cooldowns: {}, lastEvents: [], stats: { detected: 0, rotations: 0, continuations: 0, failures: 0 }, heartbeat: 0, services: [] };
 }
 function writeState(s) {
   ensureStateDir();
@@ -532,9 +553,20 @@ async function scanServices(cfg, services, state, startedAt, queue) {
       const key = svc.origin + '|' + s.id;
       const lastEv = state.handled[key] || 0;
 
-      // sessão voltou a andar depois de uma continuação → zera o backoff
-      if (state.streaks[key] && msgs.some(m => m.type === 'idle' && m.outcome === 'succeeded' && (m.time?.created || 0) > lastEv)) {
+      // sessão voltou a andar depois de uma continuação → zera o backoff e a pausa
+      if ((state.streaks[key] || state.cooldowns?.[key]) && msgs.some(m => m.type === 'idle' && m.outcome === 'succeeded' && (m.time?.created || 0) > lastEv)) {
         delete state.streaks[key];
+        if (state.cooldowns) delete state.cooldowns[key];
+      }
+
+      // pausa após muitas continuações que voltaram ao mesmo limite: não reenfileira nem
+      // conta evento enquanto a espera não termina.
+      const cooldown = state.cooldowns?.[key];
+      if (cooldown) {
+        if ((cooldown.until || 0) > now) continue;
+        delete state.cooldowns[key];
+        delete state.streaks[key];
+        log(`pausa de limite encerrada em ${svc.label} · ${shortTitle(s)}; retomando`);
       }
 
       const errMsgs = msgs.filter(m => m.error && (m.time?.created || 0) > 0);
@@ -588,21 +620,38 @@ async function handleEvent(cfg, state, ev) {
       return;
     }
 
-    // 2) solta a trava de espera do provedor (se o fork tiver uma) e limpa o estado
+    // 2) muitas continuações seguidas e o limite sempre volta: pausa em vez de insistir
+    // a cada 60 s e empilhar mensagens de continuação na conversa.
+    const streak = state.streaks[streakKey] || 0;
+    const maxStreak = Math.max(1, Number(cfg.maxLimitStreak) || 8);
+    if (streak >= maxStreak) {
+      const retryAfterMs = retryAfterMsOf(ev.error);
+      const minMs = Math.max(1000, Number(cfg.limitCooldownMinMs) || 120000);
+      const maxMs = Math.max(minMs, Number(cfg.limitCooldownMaxMs) || 600000);
+      const cooldownMs = Math.min(maxMs, Math.max(minMs, retryAfterMs || minMs));
+      const until = Date.now() + cooldownMs;
+      state.cooldowns ||= {};
+      state.cooldowns[streakKey] = { at: Date.now(), until, retryAfterMs, attempts: streak };
+      const untilLabel = new Date(until).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+      log(`${tag}: limite voltou ${streak}x seguidas; pausando ${Math.round(cooldownMs / 1000)}s até ${untilLabel}`);
+      recordEvent(state, ev, '', `pausa (${streak} tentativas; retoma ${untilLabel})`);
+      return;
+    }
+
+    // 3) solta a trava de espera do provedor (se o fork tiver uma) e limpa o estado
     // persistido do painel de limite grátis, para a UI destravar depois da rotação.
     clearProviderLimits(cfg, providerID);
     clearFreeLimitState(tag);
 
-    // 3) backoff quando o mesmo limite volta depois das nossas continuações
-    const streak = state.streaks[streakKey] || 0;
+    // 4) backoff quando o mesmo limite volta depois das nossas continuações
     if (streak > 0) {
-      const wait = Math.min(60000, 2000 * 2 ** Math.min(streak, 5));
+      const wait = Math.min(90000, 3000 * 2 ** Math.min(streak, 5));
       log(`${tag}: limite voltou (${streak} continuação(ões) anteriores); aguardando ${Math.round(wait / 1000)}s`);
       await interruptibleSleep(wait);
       if (stopRequested()) return;
     }
 
-    // 4) IP novo via WARP (ou reaproveita a troca feita há poucos segundos por outra sessão)
+    // 5) IP novo via WARP (ou reaproveita a troca feita há poucos segundos por outra sessão)
     let ip = '';
     if (lastRotation && Date.now() - lastRotation.at < cfg.rotateCooldownMs) {
       ip = lastRotation.ip;
@@ -626,7 +675,7 @@ async function handleEvent(cfg, state, ev) {
     }
     if (stopRequested()) return;
 
-    // 5) a sessão continua no erro? (o usuário pode ter mandado algo durante a troca)
+    // 6) a sessão continua no erro? (o usuário pode ter mandado algo durante a troca)
     const after = await latestMessages(ev.svc, ev.sessionId, 8).catch(() => []);
     if (after.some(m => (m.time?.created || 0) > ev.time && m.type === 'user')) {
       log(`${tag}: usuário continuou durante a troca; continuação não enviada`);
@@ -635,7 +684,7 @@ async function handleEvent(cfg, state, ev) {
       return;
     }
 
-    // 6) envia a continuação, insistindo em erro passageiro
+    // 7) envia a continuação, insistindo em erro passageiro
     let loggedFail = 0;
     for (;;) {
       if (stopRequested()) return;
@@ -709,6 +758,7 @@ async function daemonMain(foreground) {
       // poda: eventos de sessões que sumiram há mais de 30 dias
       const cutoff = Date.now() - 30 * 86400_000;
       for (const [k, v] of Object.entries(state.handled)) if (!(v > cutoff)) delete state.handled[k];
+      for (const [k, v] of Object.entries(state.cooldowns || {})) if (!(v?.until > cutoff)) delete state.cooldowns[k];
       try { writeState(state); } catch (e) { log('aviso: não gravei state.json: ' + e.message); }
       await interruptibleSleep(cfg.pollMs);
     }
@@ -745,6 +795,14 @@ async function statusReport() {
   if (evs.length) {
     console.log('Últimos eventos:');
     for (const e of evs) console.log(`  ${new Date(e.at).toLocaleString('pt-BR')} · ${e.outcome} · ${e.service} · ${e.title}${e.ip ? ' · IP ' + e.ip : ''} · ${e.error}`);
+  }
+  const waits = Object.entries(st.cooldowns || {}).filter(([, c]) => c && c.until > Date.now());
+  if (waits.length) {
+    console.log('Em espera:');
+    for (const [key, c] of waits) {
+      const session = key.split('|')[1] || key;
+      console.log(`  ${session.slice(0, 22)}… · retoma ${new Date(c.until).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })} · ${c.attempts || '?'} tentativa(s)`);
+    }
   }
   if (!alive) console.log('Ative com: autowarp start');
 }

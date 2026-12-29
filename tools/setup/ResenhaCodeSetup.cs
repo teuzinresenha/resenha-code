@@ -1,6 +1,7 @@
 // Resenha Code Setup - instalador do Resenha Code (OpenCode modificado + Auto WARP).
 // Compilado por tools/build-setup-resenha.cjs com o csc.exe do .NET Framework 4.x (C# 5).
 // Uso: ResenhaCode-Setup.exe [/dir=<pasta>] [/silent] [/no-shortcuts] [/no-warp] [/no-launch] [/wait-pid=<pid>] [/log=<arquivo>]
+// Em /silent o app e reaberto ao final, a menos que /no-launch seja informado (o atualizador automatico usa /silent + /wait-pid).
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -19,9 +20,9 @@ using Microsoft.Win32;
 [assembly: AssemblyProduct("Resenha Code")]
 [assembly: AssemblyDescription("Instalador do Resenha Code: OpenCode modificado + Auto WARP")]
 [assembly: AssemblyCompany("Resenha Code")]
-[assembly: AssemblyVersion("1.0.2.0")]
-[assembly: AssemblyFileVersion("1.0.2.0")]
-[assembly: AssemblyInformationalVersion("1.0.2")]
+[assembly: AssemblyVersion("1.0.3.0")]
+[assembly: AssemblyFileVersion("1.0.3.0")]
+[assembly: AssemblyInformationalVersion("1.0.3")]
 
 namespace ResenhaSetup
 {
@@ -38,7 +39,7 @@ namespace ResenhaSetup
 
     internal static class Program
     {
-        public const string Version = "1.0.2";
+        public const string Version = "1.0.3";
         public const string ResourceName = "payload.zip";
         public const string WarpMsiUrl = "https://1111-releases.cloudflareclient.com/windows/Cloudflare_WARP_Release-x64.msi";
 
@@ -66,6 +67,18 @@ namespace ResenhaSetup
                         if (options.LogFile != null && percent < 0 && text != null) LogLine(options.LogFile, text);
                     });
                     if (options.LogFile != null) LogLine(options.LogFile, "resultado=ok");
+                    if (!options.NoLaunch)
+                    {
+                        try
+                        {
+                            Installer.LaunchApp(options);
+                            if (options.LogFile != null) LogLine(options.LogFile, "app=reaberto");
+                        }
+                        catch (Exception launchEx)
+                        {
+                            if (options.LogFile != null) LogLine(options.LogFile, "aviso=app nao reaberto: " + launchEx.Message);
+                        }
+                    }
                     return 0;
                 }
                 catch (Exception ex)
@@ -299,6 +312,18 @@ namespace ResenhaSetup
                 Program.LogLine(options.LogFile, "versoes=" + Program.Version);
                 Program.LogLine(options.LogFile, "notas=" + string.Join(" | ", notes.ToArray()));
             }
+        }
+
+        // Reabre o app instalado (usado no fim do /silent e pelo botao "Abrir Resenha Code").
+        internal static void LaunchApp(SetupOptions options)
+        {
+            string dir = Path.GetFullPath(options.InstallDir).TrimEnd('\\', '/');
+            string exe = Path.Combine(dir, "electron", "ResenhaCode.exe");
+            if (!File.Exists(exe)) throw new InvalidOperationException("ResenhaCode.exe ausente em " + Path.Combine(dir, "electron"));
+            ProcessStartInfo psi = new ProcessStartInfo(exe);
+            psi.UseShellExecute = true;
+            psi.WorkingDirectory = Path.Combine(dir, "electron");
+            Process.Start(psi);
         }
 
         // O atualizador automatico inicia o instalador com /wait-pid=<pid do app>; espera o app
@@ -541,10 +566,7 @@ namespace ResenhaSetup
             {
                 try
                 {
-                    ProcessStartInfo psi = new ProcessStartInfo(Path.Combine(options.InstallDir, "electron", "ResenhaCode.exe"));
-                    psi.UseShellExecute = true;
-                    psi.WorkingDirectory = Path.Combine(options.InstallDir, "electron");
-                    Process.Start(psi);
+                    Installer.LaunchApp(options);
                 }
                 catch (Exception ex)
                 {

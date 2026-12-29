@@ -1,5 +1,11 @@
 # Novidades do Resenha Code
 
+## 1.0.3 — atualização automática e AutoWARP (dezembro de 2026)
+
+- **Atualização automática**: ao abrir, o app baixa a versão nova em segundo plano e confere o SHA-256 sozinho; quando o app fica ocioso (sem sessão gerando e sem teclado/mouse por 1 minuto), instala em silêncio e reabre já atualizado, sem clique. O botão **Atualizar vX** na barra do compositor continua disponível para instalar na hora.
+- **Instalador silencioso**: agora reabre o Resenha Code ao final da instalação (antes fechava o app e não reabria). Quem atualiza pelo botão **Atualizar vX** volta direto para a versão nova; `/no-launch` continua disponível para scripts e instalações silenciosas sem abertura automática.
+- **AutoWARP**: quando o mesmo limite grátis volta depois de 8 continuações seguidas, o daemon faz uma pausa de 2 a 10 minutos (conforme o `retryAfterMs` do provedor) em vez de insistir a cada 60 s e empilhar continuações na conversa; ao fim da pausa retoma sozinho, e se a sessão voltar a responder a contagem zera. O `autowarp status` mostra as sessões em espera.
+
 ## 1.0.2 — correções e missões (dezembro de 2026)
 
 - **Rede**: o botão **Rede** agora aparece no início de cada barra do compositor e o chip de estado da rede virou botão (`role="button"`): os dois abrem o painel de métodos (Cloudflare WARP, Rede Tor, VPN detectada ou comando próprio) ancorado no botão clicado. O painel é único, sincroniza o método salvo ao abrir e após salvar, fecha com Esc ou clique fora e não reabre sozinho no mesmo clique.

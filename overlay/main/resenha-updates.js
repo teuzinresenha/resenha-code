@@ -1,4 +1,4 @@
-import { app, ipcMain, BrowserWindow } from "electron";
+import { app, ipcMain, BrowserWindow, powerMonitor } from "electron";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -11,9 +11,10 @@ import { spawn } from "node:child_process";
 // nenhuma chamada de rede acontece.
 //
 // Fluxo automatico: ao abrir o app (quando autoUpdate esta ligado em resenha-ui.json, padrao),
-// procura release novo; se houver, avisa o renderer para mostrar o botao Atualizar na barra do
-// compositor. Um clique baixa, confere o hash, dispara o instalador em /silent e fecha o app —
-// o instalador so troca os arquivos do programa e reabre o Resenha Code.
+// procura release novo. Se houver, baixa em segundo plano e confere o SHA-256; quando o app
+// fica ocioso (sem sessao gerando e sem teclado/mouse ha 60 s), instala em silencio sozinho
+// e fecha o app — o instalador troca os arquivos do programa e reabre o Resenha Code. O botao
+// Atualizar vX na barra do compositor permite instalar na hora, sem esperar a ociosidade.
 // Chats, configuracoes e perfil ficam fora da pasta de instalacao e nao sao tocados.
 const REPO = "teuzinresenha/resenha-code";
 const SETUP_ASSET = "ResenhaCode-Setup.exe";
@@ -22,6 +23,9 @@ const versionPattern = /^(?:0|[1-9]\d{0,7})\.(?:0|[1-9]\d{0,7})\.(?:0|[1-9]\d{0,
 const AUTO_UPDATE_DELAY_MS = 4000;
 const AUTO_UPDATE_RETRY_MS = 15000;
 const AUTO_UPDATE_ATTEMPTS = 2;
+const AUTO_UPDATE_IDLE_SECONDS = 60;
+const AUTO_UPDATE_SETTLE_MS = 60000;
+const AUTO_UPDATE_POLL_MS = 5000;
 const PROGRESS_THROTTLE_MS = 250;
 
 export function newerVersion(candidate, current) {
@@ -231,6 +235,45 @@ function autoUpdateEnabled() {
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
+// Sessao local gerando resposta agora? O servico embutido grava a credencial em um destes
+// arquivos; qualquer sessao com time.busy > time.idle segura a instalacao automatica.
+async function serviceHasBusySession() {
+  const paths = globalThis.resenhaPaths || {};
+  const candidates = [paths.service, paths.profile ? path.join(paths.profile, "service-spikercode.json") : "", path.join(os.homedir(), ".local", "state", "opencode", "service-spikercode.json")];
+  const seen = new Set();
+  for (const file of candidates) {
+    if (!file || seen.has(file)) continue;
+    seen.add(file);
+    let cfg;
+    try { cfg = JSON.parse(fs.readFileSync(file, "utf8")); } catch { continue; }
+    if (!cfg?.url || !cfg?.password) continue;
+    try {
+      const response = await fetch(String(cfg.url).replace(/\/+$/, "") + "/api/session?limit=40", {
+        headers: { Authorization: "Basic " + Buffer.from("opencode:" + cfg.password).toString("base64") },
+        signal: AbortSignal.timeout(3000)
+      });
+      if (!response.ok) continue;
+      const payload = await response.json();
+      const sessions = Array.isArray(payload) ? payload : payload?.data || [];
+      return sessions.some(session => Number(session?.time?.busy || 0) > Number(session?.time?.idle || 0));
+    } catch {}
+  }
+  return false;
+}
+
+function systemIdleSeconds() {
+  try { return Math.max(0, Number(powerMonitor.getSystemIdleTime()) || 0); } catch { return 0; }
+}
+
+async function waitForAutoInstallWindow() {
+  const settleUntil = Date.now() + AUTO_UPDATE_SETTLE_MS;
+  for (;;) {
+    if (autoInstalling || disabled() || !autoUpdateEnabled()) return false;
+    if (Date.now() >= settleUntil && systemIdleSeconds() >= AUTO_UPDATE_IDLE_SECONDS && !(await serviceHasBusySession())) return true;
+    await sleep(AUTO_UPDATE_POLL_MS);
+  }
+}
+
 async function autoUpdateAttempt() {
   setAutoState({ phase: "auto-check" });
   const info = await checkLatest();
@@ -242,14 +285,30 @@ async function autoUpdateAttempt() {
     setAutoState({ phase: "auto-none", currentVersion: info.currentVersion, latestVersion: info.latestVersion || info.currentVersion });
     return false;
   }
-  // Nao baixa nem fecha o app sozinho: o renderer mostra um botao pequeno "Atualizar vX"
-  // e o clique chama startAutoInstall(), que baixa, confere o SHA-256 e instala em silencio.
+  // Mostra o botao Atualizar vX como fallback e ja baixa em segundo plano; o SHA-256 e
+  // conferido antes de qualquer instalacao.
   setAutoState({
     phase: "auto-available",
     currentVersion: info.currentVersion,
     latestVersion: info.latestVersion,
     message: info.message
   });
+  const file = await downloadUpdate(info, payload => setAutoState({ ...payload, auto: true }));
+  if (autoInstalling) return false;
+  setAutoState({
+    phase: "auto-waiting",
+    currentVersion: info.currentVersion,
+    latestVersion: info.latestVersion,
+    version: file.version,
+    auto: true,
+    message: "Atualização v" + info.latestVersion + " baixada e conferida; será instalada automaticamente quando o app ficar ocioso."
+  });
+  const canInstall = await waitForAutoInstallWindow();
+  if (!canInstall || autoInstalling) return false;
+  autoInstalling = true;
+  setAutoState({ phase: "installing", version: file.version, auto: true });
+  launchInstaller();
+  setTimeout(() => app.quit(), 1200);
   return true;
 }
 
@@ -271,6 +330,7 @@ async function startAutoInstall() {
     setAutoState({ phase: "auto-found", currentVersion: info.currentVersion, latestVersion: info.latestVersion, message: info.message, auto: true });
     try {
       const file = await downloadUpdate(info, payload => setAutoState({ ...payload, auto: true }));
+      if (autoInstalling) return { ok: true, installing: true, version: file.version };
       setAutoState({ phase: "installing", version: file.version, auto: true });
       autoInstalling = true;
       launchInstaller();

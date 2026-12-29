@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/teuzinresenha/resenha-code/releases"><img alt="Versão" src="https://img.shields.io/badge/vers%C3%A3o-1.0.2%20beta-0a84ff?style=for-the-badge" /></a>
+  <a href="https://github.com/teuzinresenha/resenha-code/releases"><img alt="Versão" src="https://img.shields.io/badge/vers%C3%A3o-1.0.3%20beta-0a84ff?style=for-the-badge" /></a>
   <img alt="Status" src="https://img.shields.io/badge/status-em%20fase%20de%20testes-ff9f0a?style=for-the-badge" />
   <img alt="Plataforma" src="https://img.shields.io/badge/Windows-10%20%2F%2011-111827?style=for-the-badge&logo=windows11&logoColor=white" />
   <a href="LICENSE"><img alt="Licença" src="https://img.shields.io/badge/licen%C3%A7a-MIT-30d158?style=for-the-badge" /></a>
@@ -28,7 +28,7 @@
 ---
 
 > [!IMPORTANT]
-> **Versão 1.0.2 — em fase de testes (beta).** O Resenha Code está em desenvolvimento ativo e sendo
+> **Versão 1.0.3 — em fase de testes (beta).** O Resenha Code está em desenvolvimento ativo e sendo
 > testado no dia a dia. Recursos podem mudar, bugs podem aparecer e o instalador ainda não tem
 > assinatura digital. Se algo quebrar, abra uma [issue](https://github.com/teuzinresenha/resenha-code/issues)
 > com o máximo de detalhes possível — sua ajuda é o que faz o projeto evoluir.
@@ -83,7 +83,7 @@ com os dados vivendo na própria máquina. Nada aqui é oficial do OpenCode.
 - **Contexto em detalhe**: **Contexto atual** com anel de uso, total do último passo, modelo, mensagens e limite; **Consumo total da sessão** acumulado via API local (`session.tokens` + `context/usage`), com barra segmentada, porcentagem e valor de cada categoria, taxa de reaproveitamento de cache e janela estimada; **Composição do último passo** com maior consumidor em destaque, tokens restantes e média por mensagem.
 - **Atalho direto**: `Ctrl + Alt + C` abre/fecha o painel de Contexto.
 - **Compositor com ações rápidas**: cada barra começa pelo botão **Rede** (método WARP, Tor, VPN ou comando próprio) e pelo chip de estado da rede (os dois abrem o painel ancorado no botão clicado), seguidos de `Rotacionar IP`, `Auto-rotação`, `Internet normal`, `Criar Jailbreak`, `Analisar arquivo`, `+ Melhorar` (reescreve o prompt), `Desfazer`, biblioteca de `Jailbreak`, biblioteca de prompts e microfone para ditado.
-- **Atualização automática**: ao abrir, o app consulta o último release estável no GitHub; se houver versão nova, aparece um botão **Atualizar vX** na barra do compositor. O clique baixa o instalador, confere o SHA-256, instala em silêncio e reabre o app — conversas e configurações ficam intactas.
+- **Atualização automática**: ao abrir, o app consulta o último release estável no GitHub e, se houver versão nova, baixa o instalador em segundo plano e confere o SHA-256 sozinho. Quando o app fica ocioso (sem sessão gerando e sem uso de teclado/mouse por 1 minuto), instala em silêncio, fecha e reabre já na versão nova; o botão **Atualizar vX** na barra do compositor instala na hora. Conversas e configurações ficam intactas.
 - **Entrada de contexto**: botões de nova aba para Contexto, Revisão, Navegador, Terminal e abrir arquivo do projeto.
 - **Terminal e navegador integrados**, com endereço em português e visual combinando com o tema.
 
@@ -104,7 +104,7 @@ com os dados vivendo na própria máquina. Nada aqui é oficial do OpenCode.
 ### Rede e conectividade
 
 - **Rede / Rotacionar IP**: o botão **Rede** aparece no início de cada barra do compositor e, junto com o chip de estado, abre o painel de métodos (Cloudflare WARP, Rede Tor, VPN detectada ou comando próprio) ancorado no botão clicado; escolha o método e troque o IP de saída com um clique.
-- **Auto-rotação**: daemon AutoWARP incluído, que descobre o serviço local vivo (inclusive `~/.local/state/opencode/service-spikercode.json`), acompanha limites de provedor, limpa a trava de espera e o estado `free-limit` do `drafts.sqlite`, troca o IP automaticamente, envia a continuação da mensagem e destrava o compositor sozinho — com botão manual **Já rotacionei · destravar compositor** no painel de limite grátis e fechamento automático do diálogo de upsell.
+- **Auto-rotação**: daemon AutoWARP incluído, que descobre o serviço local vivo (inclusive `~/.local/state/opencode/service-spikercode.json`), acompanha limites de provedor, limpa a trava de espera e o estado `free-limit` do `drafts.sqlite`, troca o IP automaticamente, envia a continuação da mensagem e destrava o compositor sozinho — com botão manual **Já rotacionei · destravar compositor** no painel de limite grátis e fechamento automático do diálogo de upsell. Se o mesmo limite voltar depois de 8 continuações seguidas, o daemon faz uma pausa (2 a 10 minutos, conforme o `retryAfterMs` do provedor) e retoma sozinho, em vez de insistir a cada 60 s e empilhar continuações na conversa.
 - **Internet normal**: encerra proxy/WARP e usa a conexão direta do PC.
 - **Rede Tor** (opcional, com Tor Browser instalado) e detecção de VPNs conhecidas para usar o método de rotação disponível.
 - **Comando próprio**: use um comando do seu ambiente para trocar o IP.
@@ -119,7 +119,7 @@ com os dados vivendo na própria máquina. Nada aqui é oficial do OpenCode.
 
 | | |
 | --- | --- |
-| **Versão** | `1.0.2` (beta) |
+| **Versão** | `1.0.3` (beta) |
 | **Status** | Em fase de testes — desenvolvimento ativo |
 | **Lançamento** | Dezembro de 2026 |
 | **Sistema** | Windows 10 / 11 x64 |
