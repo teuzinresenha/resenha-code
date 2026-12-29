@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/teuzinresenha/resenha-code/releases"><img alt="Versão" src="https://img.shields.io/badge/vers%C3%A3o-1.0.0%20beta-0a84ff?style=for-the-badge" /></a>
+  <a href="https://github.com/teuzinresenha/resenha-code/releases"><img alt="Versão" src="https://img.shields.io/badge/vers%C3%A3o-1.0.1%20beta-0a84ff?style=for-the-badge" /></a>
   <img alt="Status" src="https://img.shields.io/badge/status-em%20fase%20de%20testes-ff9f0a?style=for-the-badge" />
   <img alt="Plataforma" src="https://img.shields.io/badge/Windows-10%20%2F%2011-111827?style=for-the-badge&logo=windows11&logoColor=white" />
   <a href="LICENSE"><img alt="Licença" src="https://img.shields.io/badge/licen%C3%A7a-MIT-30d158?style=for-the-badge" /></a>
