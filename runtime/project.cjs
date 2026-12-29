@@ -16,7 +16,7 @@ function recentFromDatabase(dbFile) {
   let db;
   try {
     db = new DatabaseSync(dbFile, { readOnly: true });
-    const rows = db.prepare('select worktree from project where @@KEEP_TIME_RESENHAD@@ is null order by time_active desc limit 12').all();
+    const rows = db.prepare('select worktree from project where time_archived is null order by time_active desc limit 12').all();
     for (const row of rows) {
       const dir = String(row?.worktree || '').replace(/\//g, path.sep);
       if (isDirectory(dir)) return path.resolve(dir);

@@ -423,6 +423,19 @@ form[data-component="composer"]:focus-within {
   font: 12px ui-sans-serif, system-ui, "Segoe UI", sans-serif;
 }
 .resenha-jailbreak-modal .resenha-jb-toolbar button { padding: 7px 10px; }
+.resenha-jailbreak-modal .resenha-jb-imports-btn[aria-expanded="true"] { border-color: rgba(255, 255, 255, .34); background: rgba(255, 255, 255, .10); }
+.resenha-jb-imports { margin: 0 0 10px; }
+.resenha-jb-imports[hidden] { display: none !important; }
+.resenha-jb-imports-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  margin: 0 0 6px; color: var(--resenha-muted);
+  font: 600 11.5px/1.4 ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+}
+.resenha-jb-imports-folder {
+  font: 10.5px/1.4 ui-monospace, Consolas, monospace; color: var(--resenha-faint);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 62%;
+}
+.resenha-jb-imports-list { margin-bottom: 0; max-height: 150px; }
 .resenha-jb-list {
   list-style: none;
   margin: 0 0 10px;

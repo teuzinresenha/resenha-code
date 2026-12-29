@@ -1,5 +1,11 @@
 # Novidades do Resenha Code
 
+## 1.0.1 — correções (dezembro de 2026)
+
+- Serviço local: o app agora localiza as credenciais do serviço tanto no perfil XDG quanto em `~/.local/state`, evitando erro 401 ao recarregar instruções, criar conversas e salvar provedores.
+- Biblioteca de Jailbreak: botão **Importar de Downloads**, aviso de que o arquivo selecionado ainda não está ativo, textos de estado mais claros e correção do caminho do projeto ativo usado para listar os `.txt`.
+- **Criar Jailbreak** passa a salvar o `.txt` final direto na pasta `jailbreaks` do projeto, onde a biblioteca lista.
+
 ## 1.0.0 — beta (dezembro de 2026)
 
 Primeira versão pública em fase de testes.

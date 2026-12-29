@@ -119,13 +119,18 @@
     dialog.className = 'resenha-modal resenha-jailbreak-modal';
     dialog.innerHTML = `
       <h2>Resenha Code · Jailbreak</h2>
-      <p>Escolha um arquivo <code>.txt</code> da pasta <code>jailbreaks</code> do projeto ou cole um jailbreak copiado da internet. O jailbreak ativo é anexado ao <code>AGENTS.md</code> e seguido nas próximas mensagens.</p>
+      <p>Escolha um arquivo <code>.txt</code> da pasta <code>jailbreaks</code> do projeto, importe um <code>.txt</code> salvo em <code>Downloads</code> ou cole um texto. Selecione ou edite o texto e clique em <strong>Ativar jailbreak</strong>: o texto ativo é anexado ao <code>AGENTS.md</code> e seguido nas próximas mensagens.</p>
       <div class="resenha-jb-status" data-active="false"><span class="resenha-jb-dot"></span><span class="resenha-jb-status-text">Carregando…</span></div>
       <p class="resenha-jb-folder" title=""></p>
       <div class="resenha-jb-toolbar">
         <input class="resenha-jb-search" type="search" placeholder="Filtrar arquivos da pasta…" aria-label="Filtrar arquivos de jailbreak" autocomplete="off">
         <button type="button" class="resenha-jb-refresh" title="Reler a pasta de jailbreaks do projeto">Atualizar lista</button>
         <button type="button" class="resenha-jb-openfolder" title="Abrir a pasta de jailbreaks no Explorador">Abrir pasta</button>
+        <button type="button" class="resenha-jb-imports-btn" aria-expanded="false" title="Listar os arquivos .txt salvos em Downloads para copiar para a biblioteca do projeto">Importar de Downloads</button>
+      </div>
+      <div class="resenha-jb-imports" hidden>
+        <div class="resenha-jb-imports-head"><span>Arquivos .txt em Downloads</span><span class="resenha-jb-imports-folder"></span></div>
+        <ul class="resenha-jb-list resenha-jb-imports-list" role="listbox" aria-label="Arquivos de jailbreak em Downloads"></ul>
       </div>
       <ul class="resenha-jb-list" role="listbox" aria-label="Jailbreaks do projeto"></ul>
       <div class="resenha-jb-editor-head">
@@ -154,6 +159,10 @@
     const chars = dialog.querySelector('.resenha-jb-chars');
     const btnRefresh = dialog.querySelector('.resenha-jb-refresh');
     const btnOpen = dialog.querySelector('.resenha-jb-openfolder');
+    const btnImports = dialog.querySelector('.resenha-jb-imports-btn');
+    const importsBox = dialog.querySelector('.resenha-jb-imports');
+    const importsList = dialog.querySelector('.resenha-jb-imports-list');
+    const importsFolder = dialog.querySelector('.resenha-jb-imports-folder');
     const btnDeactivate = dialog.querySelector('.resenha-jb-deactivate');
     const btnClose = dialog.querySelector('.resenha-jb-close');
     const btnSave = dialog.querySelector('.resenha-jb-save');
@@ -162,6 +171,7 @@
     let state = { projectDir: settings?.projectDir || '', folder: '', files: [], active: null };
     let selectedName = '';
     let busy = false;
+    let imports = null;
 
     function projectDir() { return state.projectDir || settings?.projectDir || undefined; }
 
@@ -171,17 +181,23 @@
 
     function setBusy(value) {
       busy = value;
-      [btnRefresh, btnOpen, btnSave, btnActivate, btnDeactivate].forEach(b => { b.disabled = value; });
+      [btnRefresh, btnOpen, btnImports, btnSave, btnActivate, btnDeactivate].forEach(b => { b.disabled = value; });
       if (!value) btnDeactivate.disabled = !state.active;
       list.querySelectorAll('button').forEach(b => { b.disabled = value; });
+      importsList.querySelectorAll('button').forEach(b => { b.disabled = value; });
     }
 
     function updateStatus() {
       const active = state.active?.name || '';
+      const selected = selectedName || '';
       status.dataset.active = active ? 'true' : 'false';
-      statusText.textContent = active
-        ? `Ativo agora: ${active} — vale para as próximas mensagens.`
-        : 'Nenhum jailbreak ativo. O AGENTS.md base do Resenha Code continua valendo.';
+      if (active) {
+        statusText.textContent = `Ativo agora: ${active} — vale para as próximas mensagens.`;
+      } else if (selected) {
+        statusText.textContent = `Selecionado: ${selected} — ainda não ativo. Clique em "Ativar jailbreak".`;
+      } else {
+        statusText.textContent = 'Nenhum jailbreak ativo. Escolha um arquivo, importe de Downloads ou cole um texto e clique em "Ativar jailbreak".';
+      }
       folderEl.textContent = state.folder ? 'Pasta: ' + state.folder : '';
       folderEl.title = state.folder || '';
       btnDeactivate.disabled = busy || !state.active;
@@ -200,7 +216,9 @@
       if (!files.length) {
         const empty = document.createElement('li');
         empty.className = 'resenha-jb-empty';
-        empty.textContent = state.files.length ? 'Nenhum arquivo corresponde ao filtro.' : 'Nenhum .txt nesta pasta ainda. Cole um texto abaixo e salve.';
+        empty.textContent = state.files.length
+          ? 'Nenhum arquivo corresponde ao filtro.'
+          : 'Nenhum .txt na pasta ainda. Use "Criar Jailbreak" na barra do compositor, importe um .txt de Downloads ou cole um texto abaixo e salve.';
         list.append(empty);
         return;
       }
@@ -244,6 +262,7 @@
         text.value = file.text;
         nameInput.value = file.name;
         updateChars();
+        updateStatus();
         renderList();
         text.focus();
         text.selectionStart = 0;
@@ -260,7 +279,13 @@
     btnRefresh.onclick = async () => {
       if (busy) return;
       setBusy(true);
-      try { await reloadState(); toast('Lista de jailbreaks atualizada.'); }
+      try {
+        imports = null;
+        importsBox.hidden = true;
+        btnImports.setAttribute('aria-expanded', 'false');
+        await reloadState();
+        toast('Lista de jailbreaks atualizada.');
+      }
       catch (error) { toast(error.message || String(error)); }
       finally { setBusy(false); }
     };
@@ -270,6 +295,81 @@
         const result = await api.jailbreakFolder({ projectDir: projectDir() });
         if (!result?.opened && result?.error) toast('Não foi possível abrir a pasta: ' + result.error);
       } catch (error) { toast(error.message || String(error)); }
+    };
+
+    function renderImports() {
+      importsList.replaceChildren();
+      if (importsFolder) importsFolder.textContent = imports?.downloads ? 'Pasta: ' + imports.downloads : '';
+      const files = imports?.files || [];
+      if (!files.length) {
+        const empty = document.createElement('li');
+        empty.className = 'resenha-jb-empty';
+        empty.textContent = 'Nenhum .txt em Downloads. Gere um com "Criar Jailbreak" ou salve o arquivo em Downloads e clique em "Importar de Downloads" de novo.';
+        importsList.append(empty);
+        return;
+      }
+      for (const file of files) {
+        const item = document.createElement('li');
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'resenha-jb-item';
+        button.dataset.name = file.name;
+        button.setAttribute('role', 'option');
+        const name = document.createElement('span');
+        name.className = 'resenha-jb-file-name';
+        name.textContent = file.name;
+        const meta = document.createElement('span');
+        meta.className = 'resenha-jb-file-meta';
+        meta.textContent = `${file.sizeLabel} · ${formatDate(file.modified)}` + (file.inLibrary ? ' · já na pasta (substitui)' : '');
+        button.append(name, meta);
+        button.onclick = () => importFromDownloads(file.name);
+        item.append(button);
+        importsList.append(item);
+      }
+    }
+
+    async function importFromDownloads(name) {
+      if (busy) return;
+      setBusy(true);
+      let imported = '';
+      try {
+        const result = await api.jailbreakImport({ projectDir: projectDir(), name });
+        imported = result.imported || name;
+        imports = null;
+        importsBox.hidden = true;
+        btnImports.setAttribute('aria-expanded', 'false');
+        await reloadState(result);
+        toast((result.overwrote ? 'Arquivo atualizado na pasta: ' : 'Importado para a pasta: ') + imported + '. Clique em "Ativar jailbreak" para ativar.');
+      } catch (error) {
+        toast(error.message || String(error));
+      } finally {
+        setBusy(false);
+      }
+      if (imported) await loadFile(imported);
+    }
+
+    btnImports.onclick = async () => {
+      if (busy) return;
+      if (!importsBox.hidden) {
+        importsBox.hidden = true;
+        btnImports.setAttribute('aria-expanded', 'false');
+        return;
+      }
+      if (typeof api.jailbreakImports !== 'function' || typeof api.jailbreakImport !== 'function') {
+        toast('Importação de Downloads indisponível neste build.');
+        return;
+      }
+      setBusy(true);
+      try {
+        imports = await api.jailbreakImports({ projectDir: projectDir() });
+        renderImports();
+        importsBox.hidden = false;
+        btnImports.setAttribute('aria-expanded', 'true');
+      } catch (error) {
+        toast(error.message || String(error));
+      } finally {
+        setBusy(false);
+      }
     };
 
     btnClose.onclick = () => { closeModal(dialog); };
@@ -284,7 +384,7 @@
         nameInput.value = result.saved?.name || nameInput.value;
         selectedName = result.saved?.name || selectedName;
         await reloadState(result);
-        toast('Jailbreak salvo em ' + (result.saved?.name || 'jailbreaks'));
+        toast('Jailbreak salvo em ' + (result.saved?.name || 'jailbreaks') + '. Clique em "Ativar jailbreak" para ativar.');
       } catch (error) { toast(error.message || String(error)); }
       finally { setBusy(false); }
     };

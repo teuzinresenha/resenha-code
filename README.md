@@ -73,6 +73,7 @@ com os dados vivendo na própria máquina. Nada aqui é oficial do OpenCode.
 
 - **Agente principal + subagentes**: `master` como persona padrão e 19 agentes especializados em planejamento, pesquisa, programação, design, roteiro, produção de vídeo, revisão e segurança.
 - **Biblioteca de skills**: milhares de instruções prontas (incluídas no instalador) com roteamento automático por tarefa e MCP local `resenha skill`.
+- **Biblioteca de Jailbreak**: o botão **Jailbreak** lista os `.txt` da pasta `jailbreaks` do projeto; **Importar de Downloads** copia um `.txt` salvo em Downloads para essa pasta; **Ativar jailbreak** anexa o texto ao `AGENTS.md` do perfil e recarrega o serviço. Selecionar um arquivo apenas o carrega no editor — a ativação só acontece ao clicar em **Ativar jailbreak**. **Desativar** restaura o `AGENTS.md` base.
 - **Painel da sessão**: aba **Contexto** com resumo de tokens, custo, mensagens, limite de contexto e composição detalhada do consumo; abas **Revisão**, **Navegador** e **Terminal** no mesmo painel lateral.
 - **Contexto em detalhe**: anel de uso, total de tokens, maior consumidor em destaque, barra proporcional, porcentagem e valor de cada categoria (cache de leitura, entrada, raciocínio, saída e cache de escrita), tokens restantes e média por mensagem.
 - **Atalho direto**: `Ctrl + Alt + C` abre/fecha o painel de Contexto.
@@ -112,7 +113,7 @@ com os dados vivendo na própria máquina. Nada aqui é oficial do OpenCode.
 
 | | |
 | --- | --- |
-| **Versão** | `1.0.0` (beta) |
+| **Versão** | `1.0.1` (beta) |
 | **Status** | Em fase de testes — desenvolvimento ativo |
 | **Lançamento** | Dezembro de 2026 |
 | **Sistema** | Windows 10 / 11 x64 |
