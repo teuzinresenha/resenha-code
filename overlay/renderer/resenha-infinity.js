@@ -1637,7 +1637,7 @@
         msg.textContent = 'Você está na versão mais recente' + (info.currentVersion ? ' (v' + info.currentVersion + ')' : '') + '.';
       } else {
         box.dataset.state = 'new';
-        msg.textContent = 'Nova versão disponível: v' + (info.latestVersion || '?') + '. O app instala sozinho ao reabrir — ou force em Configurações → Preferências.';
+        msg.textContent = 'Nova versão disponível: v' + (info.latestVersion || '?') + '. Ao fechar esta tela, aparece o botão Atualizar na barra do compositor.';
       }
     } catch (error) {
       box.dataset.state = 'off';

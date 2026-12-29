@@ -2,6 +2,7 @@
 
 ## 1.0.1 — correções (dezembro de 2026)
 
+- **Atualização automática**: ao abrir, o app procura uma versão nova no GitHub e, se houver, mostra um botão compacto **Atualizar vX** na barra do compositor. Um clique baixa, confere o SHA-256, instala em silêncio e reabre o app atualizado — sem fechar sozinho no meio do uso.
 - Serviço local: o app agora localiza as credenciais do serviço tanto no perfil XDG quanto em `~/.local/state`, evitando erro 401 ao recarregar instruções, criar conversas e salvar provedores.
 - Biblioteca de Jailbreak: botão **Importar de Downloads**, aviso de que o arquivo selecionado ainda não está ativo, textos de estado mais claros e correção do caminho do projeto ativo usado para listar os `.txt`.
 - **Criar Jailbreak** passa a salvar o `.txt` final direto na pasta `jailbreaks` do projeto, onde a biblioteca lista.

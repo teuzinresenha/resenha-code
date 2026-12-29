@@ -150,6 +150,29 @@ div[data-component="new-session"] {
   background: var(--resenha-ok);
   box-shadow: 0 0 8px rgba(159, 227, 195, .8);
 }
+.resenha-tools .resenha-update-pill {
+  display: inline-flex; align-items: center; gap: 6px;
+  border-color: rgba(169, 214, 234, .55);
+  color: var(--resenha-accent-2);
+  background: rgba(169, 214, 234, .10);
+  font-weight: 650;
+}
+.resenha-tools .resenha-update-pill[hidden] { display: none !important; }
+.resenha-tools .resenha-update-pill::before {
+  content: "";
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--resenha-accent-2);
+  box-shadow: 0 0 8px rgba(169, 214, 234, .85);
+}
+.resenha-tools .resenha-update-pill:hover {
+  border-color: rgba(169, 214, 234, .82);
+  background: rgba(169, 214, 234, .16);
+}
+.resenha-tools .resenha-update-pill[data-busy="1"] {
+  animation: resenha-update-pulse 1s ease-in-out infinite;
+  cursor: wait;
+}
+@keyframes resenha-update-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
 /* Fundo e Skills nao tem botao na barra: vivem em Configuracoes (Aparencia/Extensoes). */
 
 /* ---------- Marca e chip de estado ---------- */

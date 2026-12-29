@@ -78,6 +78,7 @@ com os dados vivendo na própria máquina. Nada aqui é oficial do OpenCode.
 - **Contexto em detalhe**: anel de uso, total de tokens, maior consumidor em destaque, barra proporcional, porcentagem e valor de cada categoria (cache de leitura, entrada, raciocínio, saída e cache de escrita), tokens restantes e média por mensagem.
 - **Atalho direto**: `Ctrl + Alt + C` abre/fecha o painel de Contexto.
 - **Compositor com ações rápidas**: botão **Rede** (método WARP, Tor, VPN ou comando próprio), `Rotacionar IP`, `Auto-rotação`, `Internet normal`, `Criar Jailbreak`, `+ Melhorar` (reescreve o prompt), `Desfazer`, biblioteca de `Jailbreak`, biblioteca de prompts e microfone para ditado.
+- **Atualização automática**: ao abrir, o app consulta o último release estável no GitHub; se houver versão nova, aparece um botão **Atualizar vX** na barra do compositor. O clique baixa o instalador, confere o SHA-256, instala em silêncio e reabre o app — conversas e configurações ficam intactas.
 - **Entrada de contexto**: botões de nova aba para Contexto, Revisão, Navegador, Terminal e abrir arquivo do projeto.
 - **Terminal e navegador integrados**, com endereço em português e visual combinando com o tema.
 

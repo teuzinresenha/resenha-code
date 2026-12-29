@@ -1583,8 +1583,10 @@
           live.textContent = 'Download conferido (SHA-256 ok). Instalando…';
         } else if (progress?.phase === 'installing') {
           live.textContent = 'Instalando a atualização v' + (progress.version || '') + ' — o app fecha e reabre sozinho.';
+        } else if (progress?.phase === 'auto-available') {
+          live.textContent = 'Nova versão v' + (progress.latestVersion || '') + ' disponível: use o botão Atualizar na barra do compositor ou "Baixar e instalar" acima.';
         } else if (progress?.phase === 'auto-found') {
-          live.textContent = 'Nova versão v' + (progress.latestVersion || '') + ' encontrada ao abrir: baixando em segundo plano…';
+          live.textContent = 'Baixando a atualização v' + (progress.latestVersion || '') + ' automaticamente…';
         } else if (progress?.phase === 'auto-retry') {
           live.textContent = 'Atualização automática: nova tentativa em instantes (' + (progress.message || 'falha de rede') + ')…';
         } else if (progress?.phase === 'auto-error') {
@@ -1654,7 +1656,7 @@
       <div data-component="settings-row">
         <div data-slot="settings-row-copy">
           <div data-slot="settings-row-title">Atualizar automaticamente ao abrir</div>
-          <div data-slot="settings-row-description">A cada abertura procura versão nova no GitHub; se houver, baixa, confere o SHA-256, instala e reabre o app atualizado sozinho. Desligado, só atualiza pelo botão acima.</div>
+          <div data-slot="settings-row-description">A cada abertura procura versão nova no GitHub; se houver, aparece um botão Atualizar na barra do compositor. Ao clicar, baixa, confere o SHA-256, instala e reabre o app atualizado sozinho. Desligado, só atualiza pelo botão acima.</div>
         </div>
         <div data-slot="settings-row-control">
           <label data-component="switch" class="resenha-switch">
@@ -2379,29 +2381,117 @@
     if (!dispatchImagePaste(target, file)) toast('Não foi possível anexar a imagem colada.');
   }, true);
 
-  // O fluxo automatico roda no main (resenha-updates.js): ao abrir, procura release novo,
-  // baixa, confere o SHA-256, instala e reabre o app. Aqui so ouvimos o progresso e avisamos.
+  // O fluxo automatico roda no main (resenha-updates.js): ao abrir, procura release novo e,
+  // se houver, avisa aqui. O unico aviso na interface e um botao pequeno "Atualizar vX" na
+  // barra do compositor; o clique baixa, confere o SHA-256, instala em silencio e reabre.
   let startupUpdateChecked = false;
-  let startupAutoToast = '';
+  let updatePillState = { visible: false, busy: false, version: '', label: 'Atualizar', title: 'Baixar e instalar atualização automaticamente e reabrir o app' };
+  let updateInstallBusy = false;
+
+  function syncUpdatePills() {
+    document.querySelectorAll('.resenha-update-pill').forEach(button => {
+      button.hidden = !updatePillState.visible;
+      button.disabled = updatePillState.busy;
+      button.dataset.busy = updatePillState.busy ? '1' : '0';
+      button.textContent = updatePillState.label;
+      button.title = updatePillState.title;
+    });
+    refreshToolbarDensity();
+  }
+
+  function setUpdatePill(patch) {
+    updatePillState = { ...updatePillState, ...patch };
+    syncUpdatePills();
+  }
+
+  function resetUpdatePillLabel() {
+    const version = updatePillState.version;
+    setUpdatePill({
+      busy: false,
+      label: version ? 'Atualizar v' + version : 'Atualizar',
+      title: 'Baixar e instalar atualização automaticamente e reabrir o app'
+    });
+  }
+
+  async function installUpdateFromPill() {
+    if (updateInstallBusy) return;
+    if (typeof api.updateAutoInstall !== 'function') {
+      toast('Atualização automática indisponível neste build.', 10000);
+      return;
+    }
+    updateInstallBusy = true;
+    setUpdatePill({ visible: true, busy: true, label: 'Atualizando…', title: 'Baixando e instalando a atualização' });
+    try {
+      await api.updateAutoInstall();
+      setUpdatePill({ visible: true, busy: true, label: 'Instalando…', title: 'O app vai fechar e reabrir atualizado' });
+    } catch (error) {
+      const showToast = updateInstallBusy;
+      updateInstallBusy = false;
+      if (updatePillState.visible) resetUpdatePillLabel();
+      if (showToast) toast('Falha na atualização: ' + (error?.message || String(error)), 12000);
+    }
+  }
+
+  function applyUpdateProgress(progress) {
+    const phase = progress?.phase;
+    if (!phase) return;
+    if (phase === 'auto-available') {
+      const version = progress.latestVersion || '';
+      updatePillState.version = version;
+      updateInstallBusy = false;
+      setUpdatePill({
+        visible: true,
+        busy: false,
+        label: version ? 'Atualizar v' + version : 'Atualizar',
+        title: 'Baixar e instalar a atualização' + (version ? ' v' + version : '') + ' automaticamente e reabrir o app'
+      });
+      return;
+    }
+    if (phase === 'auto-found') {
+      if (progress.latestVersion) updatePillState.version = progress.latestVersion;
+      if (updatePillState.visible && (updateInstallBusy || progress.auto)) setUpdatePill({ busy: true, label: 'Atualizando…', title: 'Baixando e instalando a atualização' });
+      return;
+    }
+    if (phase === 'download') {
+      if (!updatePillState.visible || !(progress.total > 0) || !(updateInstallBusy || progress.auto)) return;
+      const pct = Math.max(0, Math.min(100, Math.round(progress.received / progress.total * 100)));
+      setUpdatePill({ busy: true, label: 'Atualizando ' + pct + '%', title: 'Baixando a atualização' });
+      return;
+    }
+    if (phase === 'done') {
+      if (updatePillState.visible && (updateInstallBusy || progress.auto)) setUpdatePill({ busy: true, label: 'Conferindo…', title: 'SHA-256 conferido; preparando a instalação' });
+      return;
+    }
+    if (phase === 'installing') {
+      if (updateInstallBusy || progress.auto) {
+        setUpdatePill({ visible: true, busy: true, label: 'Instalando…', title: 'O app vai fechar e reabrir atualizado' });
+        toast('Instalando a atualização v' + (progress.version || '') + '. O app vai fechar e reabrir sozinho.', 8000);
+      }
+      return;
+    }
+    if (phase === 'auto-none') {
+      if (!updatePillState.busy) setUpdatePill({ visible: false });
+      return;
+    }
+    if (phase === 'auto-error') {
+      const wasBusy = updateInstallBusy;
+      updateInstallBusy = false;
+      if (updatePillState.visible) resetUpdatePillLabel();
+      if (wasBusy) toast('Falha na atualização: ' + (progress.message || 'erro desconhecido'), 12000);
+    }
+  }
+
   function checkUpdateOnStartup() {
     if (startupUpdateChecked) return;
     startupUpdateChecked = true;
-    if (!api.onUpdateProgress) return;
-    api.onUpdateProgress(progress => {
-      const phase = progress?.phase;
-      if (!phase || (!String(phase).startsWith('auto') && phase !== 'installing')) return;
-      if (phase === 'auto-found') {
-        const key = 'found:' + (progress.latestVersion || '');
-        if (startupAutoToast === key) return;
-        startupAutoToast = key;
-        const version = progress.latestVersion ? ' v' + progress.latestVersion : '';
-        toast('Atualização' + version + ' encontrada. Baixando e instalando em segundo plano — o app reabre atualizado.', 14000);
-      } else if (phase === 'installing') {
-        toast('Instalando a atualização v' + (progress.version || '') + '. O app vai fechar e reabrir sozinho.', 8000);
-      } else if (phase === 'auto-error') {
-        toast('Atualização automática falhou: ' + (progress.message || 'erro desconhecido') + '. Tente de novo em Configurações → Preferências.', 14000);
-      }
-    });
+    if (api.onUpdateProgress) {
+      api.onUpdateProgress(progress => applyUpdateProgress(progress));
+    }
+    if (typeof api.updateStatus === 'function') {
+      api.updateStatus().then(status => {
+        if (status?.auto) applyUpdateProgress(status.auto);
+      }).catch(() => {});
+    }
   }
 
   function wire(bar) {
@@ -2412,6 +2502,7 @@
     bar.querySelectorAll('.resenha-jailbreak').forEach(b => { b.onclick = e => createJailbreak(e.currentTarget); });
     bar.querySelectorAll('.resenha-improve').forEach(b => { b.onclick = e => improve(bar, e.currentTarget); });
     bar.querySelectorAll('.resenha-jailbreak-lib').forEach(b => { b.onclick = () => openJailbreakModal(); });
+    bar.querySelectorAll('.resenha-update-pill').forEach(b => { b.onclick = () => installUpdateFromPill(); });
     bar.querySelectorAll('.resenha-undo').forEach(b => {
       b.onclick = () => {
         const editor = editorFor(bar);
@@ -2448,6 +2539,7 @@
       bar.setAttribute('aria-label', 'Resenha Code');
       bar.innerHTML = `
         <span class="resenha-proxy" title="Estado da rede (WARP/Tor)">…</span>
+        <button type="button" class="resenha-update-pill" hidden title="Baixar e instalar atualização automaticamente e reabrir o app">Atualizar</button>
         <button type="button" class="resenha-rotate" title="Rotacionar o IP pelo método escolhido no botão Rede (na barra)">Rotacionar IP</button>
         <button type="button" class="resenha-autowarp" aria-pressed="false" title="Auto-rotação: ao aparecer a mensagem de limite grátis no chat, troca o IP pelo método escolhido e envia a continuação">Auto-rotação</button>
         <button type="button" class="resenha-system" title="Voltar à conexão normal do computador (sem WARP/Tor/VPN)">Internet normal</button>
@@ -2461,8 +2553,10 @@
       observeToolbar(bar);
       wire(bar);
       applyAutoWarpButtons();
+      syncUpdatePills();
       if (settings) apply(settings);
     }
+    syncUpdatePills();
     mountMic();
     mountNativeSettings();
     mountExtensions();

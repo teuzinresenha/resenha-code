@@ -45,9 +45,11 @@ const resenhaApi={
   gatewayGet:()=>e.ipcRenderer.invoke('resenha:gateway-get'),
   gatewaySet:value=>e.ipcRenderer.invoke('resenha:gateway-set',value),
   update:()=>e.ipcRenderer.invoke('resenha:update-check-install'),
+  updateStatus:()=>e.ipcRenderer.invoke('resenha:update-status'),
   updateCheck:()=>e.ipcRenderer.invoke('resenha:update-check'),
   updateDownload:()=>e.ipcRenderer.invoke('resenha:update-download'),
   updateInstall:()=>e.ipcRenderer.invoke('resenha:update-install'),
+  updateAutoInstall:()=>e.ipcRenderer.invoke('resenha:update-auto-install'),
   onUpdateProgress:callback=>{const listener=(_event,value)=>callback(value);e.ipcRenderer.on('resenha:update-progress',listener);return()=>e.ipcRenderer.removeListener('resenha:update-progress',listener)},
   appVersion:()=>e.ipcRenderer.invoke('resenha:app-version')
 };
