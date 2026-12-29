@@ -244,16 +244,17 @@ function initialize(paths) {
   const defaults = path.join(paths.install, 'runtime', 'defaults');
   const agentsTarget = path.join(paths.config, 'AGENTS.md');
   const agentsDefault = path.join(defaults, 'AGENTS.md');
-  // Boots antigos migram uma vez para o boot v10: MCP unico resenha skill, seletor do
-  // compositor so com master (agentes de etapa mode subagent, delegados pelo master),
-  // orquestracao em chats paralelos com revisao cruzada, skills obrigatorias para todos
-  // os agentes, configuracoes nas telas nativas (Preferencias/Aparencia), painel Rede com
-  // Tor por proxy HTTP e VPN detectada (WARP/Mullvad/IVPN/Proton/Kaspersky) e barra de
-  // Missoes via todowrite (experimental.todo).
+  // Boots antigos migram uma vez para o boot v11: MCP unico resenha skill (inclui a
+  // ferramenta file_analyze), seletor do compositor so com master (agentes de etapa mode
+  // subagent, delegados pelo master), orquestracao em chats paralelos com revisao cruzada,
+  // skills obrigatorias para todos os agentes, configuracoes nas telas nativas
+  // (Preferencias/Aparencia), painel Rede com Tor por proxy HTTP e VPN detectada
+  // (WARP/Mullvad/IVPN/Proton/Kaspersky), barra de Missoes via todowrite (experimental.todo)
+  // e o analisador de arquivos (botao Analisar arquivo + file_analyze).
   // O bloco de jailbreak ativo e preservado.
   let agentsText = '';
   if (fs.existsSync(agentsTarget)) { try { agentsText = fs.readFileSync(agentsTarget, 'utf8'); } catch {} }
-  const oldBoot = !!agentsText && !agentsText.includes('RESENHA-BOOT:10');
+  const oldBoot = !!agentsText && !agentsText.includes('RESENHA-BOOT:11');
   if (!agentsText || oldBoot) {
     let next = fs.existsSync(agentsDefault) ? fs.readFileSync(agentsDefault, 'utf8') : '';
     if (oldBoot) {

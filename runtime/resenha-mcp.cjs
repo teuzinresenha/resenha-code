@@ -10,6 +10,7 @@ const { spawn } = require('node:child_process');
 const lib = require('./resenha-skills.cjs');
 const computerUse = require('./computer-use.cjs');
 const screenStream = require('./screen-stream.cjs');
+const fileAnalyzer = require('./file-analyzer.cjs');
 
 // ---------- Proxy do pacote SKW CRACKER V3 ----------
 // O pacote e um servidor MCP ESM proprio (runtime/skw-cracker/dist/index.js). Em vez de
@@ -253,6 +254,15 @@ const tools = [
     name: 're_scan_pattern',
     description: 'Procura um padrão hex com curingas (?? ou ?x) em um arquivo de amostra e retorna offsets decimais e hex.',
     inputSchema: { type: 'object', additionalProperties: false, required: ['sample', 'pattern'], properties: { root: { type: 'string' }, sample: { type: 'string' }, pattern: { type: 'string' }, maxMatches: { type: 'integer', minimum: 1, maximum: 200, default: 20 } } }
+  },
+  {
+    name: 'file_analyze',
+    description: 'Analisa um arquivo de forma estática e somente leitura (nada é executado): hashes, tipo real, estrutura PE (seções, imports/exports, recursos de versão, manifesto, assinatura, overlay, TLS, .NET), scripts/documentos/pacotes, APIs e strings classificadas e o que o arquivo provavelmente faz (capacidades, indicadores e risco 0–100). Use quando o pedido envolver entender um .exe/.dll/script/documento ou verificar se é suspeito.',
+    inputSchema: { type: 'object', additionalProperties: false, required: ['path'], properties: {
+      root: { type: 'string' },
+      path: { type: 'string', description: 'Caminho do arquivo (absoluto ou relativo a root/projeto).' },
+      format: { type: 'string', enum: ['markdown', 'json'], default: 'markdown', description: 'markdown = relatório legível em pt-BR; json = relatório estruturado completo.' }
+    } }
   },
 
   // ---------- Computer Use: visão da tela + mouse/teclado/janelas/UI Automation ----------
@@ -565,6 +575,16 @@ async function callTool(name, args = {}) {
       if (!fs.existsSync(sample)) throw new Error('Amostra não encontrada: ' + sample);
       return textResult(JSON.stringify(scanPattern(sample, String(args.pattern || ''), args.maxMatches), null, 2));
     }
+    case 'file_analyze': {
+      const raw = String(args.path || '').trim();
+      if (!raw) throw new Error('Informe o caminho do arquivo em path.');
+      const root = rootOf(args);
+      const target = path.isAbsolute(raw) ? raw : path.resolve(root, raw);
+      if (!fs.existsSync(target)) throw new Error('Arquivo não encontrado: ' + target);
+      const report = await fileAnalyzer.analyzeFile(target);
+      const format = String(args.format || 'markdown').toLowerCase() === 'json' ? 'json' : 'markdown';
+      return textResult(format === 'json' ? JSON.stringify(report, null, 2) : fileAnalyzer.formatReportText(report));
+    }
     default:
       throw new Error('Ferramenta desconhecida: ' + name);
   }
@@ -586,8 +606,8 @@ async function handle(msg) {
       send({ jsonrpc: '2.0', id, result: {
         protocolVersion: params?.protocolVersion || '2024-11-05',
         capabilities: { tools: { listChanged: false } },
-        serverInfo: { name: 'resenha skill', version: '2.15.1' },
-        instructions: `Resenha Code: MCP unico (perfil ${profile}) com as ferramentas nativas e o pacote SKW CRACKER V3 (prefixo skw_). Use skill_router_suggest para rotear a tarefa, skill_get para carregar o corpo da skill escolhida, project_sync para sincronizar <projeto>/.opencode, memory_* para a memoria do projeto e as ferramentas skw_* para crack e engenharia reversa (skw_crackear e a porta de entrada).`
+        serverInfo: { name: 'resenha skill', version: '2.16.0' },
+        instructions: `Resenha Code: MCP unico (perfil ${profile}) com as ferramentas nativas e o pacote SKW CRACKER V3 (prefixo skw_). Use skill_router_suggest para rotear a tarefa, skill_get para carregar o corpo da skill escolhida, project_sync para sincronizar <projeto>/.opencode, memory_* para a memoria do projeto, file_analyze para analisar arquivos (.exe/.dll/scripts/documentos) estaticamente e as ferramentas skw_* para crack e engenharia reversa (skw_crackear e a porta de entrada).`
       } });
     } else if (method === 'ping') {
       send({ jsonrpc: '2.0', id, result: {} });

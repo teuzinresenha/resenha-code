@@ -19,6 +19,7 @@ const resenhaApi={
   contextUsage:request=>e.ipcRenderer.invoke('resenha:context-usage',request||{}),
   sessionTodos:request=>e.ipcRenderer.invoke('resenha:session-todos',request||{}),
   clearFreeLimit:options=>e.ipcRenderer.invoke('resenha:clear-free-limit',options||{}),
+  analyzeFile:request=>e.ipcRenderer.invoke('resenha:analyze-file',request||{}),
   wallpaperGet:()=>e.ipcRenderer.invoke('resenha:wallpaper-get'),
   wallpaperChoose:()=>e.ipcRenderer.invoke('resenha:wallpaper-choose'),
   soundGet:()=>e.ipcRenderer.invoke('resenha:sound-get'),

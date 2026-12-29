@@ -15,6 +15,7 @@ const { createLibrary }=require(path.join(root,'runtime','jailbreaks.cjs'));
 const projectLib=require(path.join(root,'runtime','project.cjs'));
 const skillsLib=require(path.join(root,'runtime','resenha-skills.cjs'));
 const freeLimitReset=require(path.join(root,'runtime','free-limit-reset.cjs'));
+const fileAnalyzer=require(path.join(root,'runtime','file-analyzer.cjs'));
 const speech=require(path.join(root,'runtime','speech.cjs'));
 const paths=globalThis.resenhaPaths;
 const { SERVICE_FILE }=require(path.join(root,'runtime','paths.cjs'));
@@ -609,6 +610,35 @@ ipcMain.handle('resenha:clear-free-limit', async (event, options) => {
     }
   }
   return { ...result, reload };
+});
+
+// Analisador de arquivos (somente leitura, nada e executado): sem caminho abre o seletor
+// nativo; devolve o relatorio estruturado + texto Markdown pronto para copiar/colar no chat.
+ipcMain.handle('resenha:analyze-file', async (event, request) => {
+  check(event);
+  try {
+    let target = typeof request?.path === 'string' ? request.path.trim() : '';
+    if (!target) {
+      const win = BrowserWindow.fromWebContents(event.sender);
+      const options = {
+        title: 'Escolher arquivo para analisar',
+        buttonLabel: 'Analisar',
+        properties: ['openFile'],
+        filters: [
+          { name: 'Executáveis, scripts e documentos', extensions: ['exe', 'dll', 'sys', 'scr', 'cpl', 'ocx', 'msi', 'com', 'ps1', 'bat', 'cmd', 'vbs', 'vbe', 'js', 'jse', 'wsf', 'hta', 'py', 'sh', 'reg', 'lnk', 'pdf', 'doc', 'docm', 'docx', 'xls', 'xlsm', 'xlsx', 'zip', 'jar', 'apk'] },
+          { name: 'Todos os arquivos', extensions: ['*'] }
+        ]
+      };
+      const selected = win && !win.isDestroyed() ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options);
+      if (selected.canceled || !selected.filePaths?.length) return { ok: false, canceled: true };
+      target = selected.filePaths[0];
+    }
+    const report = await fileAnalyzer.analyzeFile(target);
+    const text = fileAnalyzer.formatReportText(report);
+    return { ok: true, report, text };
+  } catch (error) {
+    return { ok: false, error: error?.message || String(error) };
+  }
 });
 
 // O daemon AutoWARP limpa o free-limit no SQLite ao enviar a continuação; o renderer vivo

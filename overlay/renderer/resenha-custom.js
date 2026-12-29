@@ -679,6 +679,376 @@
     load();
   }
 
+  // Modal Analisar arquivo: leitura estatica (nada e executado). O main abre o seletor nativo
+  // quando nao ha caminho; arrastar e soltar usa o caminho real do arquivo via preload.
+  const ANALYZER_SEV_KEYS = ['info', 'low', 'medium', 'high', 'critical'];
+  function openAnalyzerModal() {
+    document.querySelectorAll('.resenha-modal').forEach(closeModal);
+    const dialog = document.createElement('dialog');
+    dialog.className = 'resenha-modal resenha-analyzer-modal';
+    dialog.innerHTML = `
+      <h2>Resenha Code · Analisar arquivo</h2>
+      <p>Análise estática e somente leitura: o arquivo <strong>não é executado</strong>. Veja hashes, estrutura PE, indicadores de risco, APIs e strings que explicam o que ele provavelmente faz.</p>
+      <div class="resenha-an-drop" tabindex="0" role="button" aria-label="Escolher um arquivo ou arrastar para esta área">
+        <div class="resenha-an-drop-title">Arraste um arquivo aqui ou clique para escolher</div>
+        <div class="resenha-an-drop-sub">.exe .dll .sys .msi .ps1 .bat .vbs .js .hta .py .pdf .doc .zip .jar .apk e outros — estrutura e strings até 96 MB; hashes do arquivo inteiro</div>
+        <button type="button" class="resenha-an-choose">Escolher arquivo</button>
+      </div>
+      <div class="resenha-an-status" role="status" hidden></div>
+      <div class="resenha-an-result" hidden></div>
+      <footer class="resenha-an-footer">
+        <button type="button" class="resenha-an-copy" hidden title="Copiar o relatório completo em Markdown">Copiar relatório</button>
+        <button type="button" class="resenha-an-send" hidden title="Inserir o relatório no compositor sem apagar o rascunho">Enviar para o chat</button>
+        <span class="resenha-an-spacer"></span>
+        <button type="button" class="resenha-an-close resenha-cancel">Fechar</button>
+      </footer>`;
+
+    const drop = dialog.querySelector('.resenha-an-drop');
+    const statusEl = dialog.querySelector('.resenha-an-status');
+    const resultEl = dialog.querySelector('.resenha-an-result');
+    const btnChoose = dialog.querySelector('.resenha-an-choose');
+    const btnCopy = dialog.querySelector('.resenha-an-copy');
+    const btnSend = dialog.querySelector('.resenha-an-send');
+    const btnClose = dialog.querySelector('.resenha-an-close');
+    let busy = false;
+    let reportText = '';
+
+    const el = (tag, cls, text) => {
+      const node = document.createElement(tag);
+      if (cls) node.className = cls;
+      if (text != null) node.textContent = text;
+      return node;
+    };
+    const code = (text) => el('code', 'resenha-an-code', text);
+    const heading = (text, cls) => el('div', cls || 'resenha-an-h', text);
+    function chipList(items, max, cls) {
+      const wrap = el('div', cls || 'resenha-an-chips');
+      const shown = items.slice(0, max);
+      for (const item of shown) wrap.append(el('span', 'resenha-an-chip', item));
+      if (items.length > shown.length) wrap.append(el('span', 'resenha-an-more', '… +' + (items.length - shown.length)));
+      return wrap;
+    }
+    function kv(list, label, value) {
+      if (value == null || value === '') return;
+      list.append(el('dt', '', label));
+      const dd = el('dd');
+      if (value instanceof Node) dd.append(value); else dd.textContent = String(value);
+      list.append(dd);
+    }
+    function setStatus(text, kind) {
+      statusEl.hidden = !text;
+      statusEl.textContent = text || '';
+      statusEl.dataset.kind = kind || '';
+    }
+
+    function renderReport(report) {
+      resultEl.replaceChildren();
+      const file = report.file || {};
+      const risk = report.risk || {};
+
+      const head = el('div', 'resenha-an-head');
+      const titleWrap = el('div', 'resenha-an-title-wrap');
+      titleWrap.append(el('div', 'resenha-an-name', file.name || 'arquivo'), el('div', 'resenha-an-path', file.path || ''));
+      const badge = el('div', 'resenha-an-risk');
+      badge.dataset.level = risk.level || 'info';
+      badge.append(el('span', 'resenha-an-risk-label', risk.label || 'Informativo'), el('span', 'resenha-an-risk-score', (risk.score || 0) + '/100'));
+      head.append(titleWrap, badge);
+      resultEl.append(head, el('p', 'resenha-an-summary', report.summary || ''));
+
+      if (Array.isArray(risk.factors) && risk.factors.length) {
+        const factors = el('div', 'resenha-an-factors');
+        for (const f of risk.factors) factors.append(el('span', 'resenha-an-factor', f.label + ' +' + f.points));
+        resultEl.append(factors);
+      }
+
+      // Metadados + hashes
+      const meta = el('dl', 'resenha-an-meta');
+      kv(meta, 'Tipo', report.typeLabel || report.kind);
+      kv(meta, 'Tamanho', (file.sizeText || '') + ' (' + (file.size || 0) + ' bytes)');
+      kv(meta, 'Modificado em', String(file.mtimeIso || '').replace('T', ' ').slice(0, 19) + ' UTC');
+      if (report.hashes) {
+        kv(meta, 'MD5', code(report.hashes.md5));
+        kv(meta, 'SHA-1', code(report.hashes.sha1));
+        kv(meta, 'SHA-256', code(report.hashes.sha256));
+      }
+      resultEl.append(meta);
+
+      // Indicadores
+      if (Array.isArray(report.indicators) && report.indicators.length) {
+        const sec = el('section', 'resenha-an-section');
+        sec.append(heading('Indicadores'));
+        const list = el('ul', 'resenha-an-indicators');
+        for (const ind of report.indicators) {
+          const li = el('li', 'resenha-an-indicator');
+          li.dataset.sev = ANALYZER_SEV_KEYS[ind.severity] || 'info';
+          li.append(el('span', 'resenha-an-sev', '[' + (ind.severityLabel || 'info') + ']'), el('strong', '', ' ' + (ind.title || '') + ': '), el('span', '', ind.detail || ''));
+          list.append(li);
+        }
+        sec.append(list);
+        resultEl.append(sec);
+      }
+
+      // O que ele faz
+      const caps = Array.isArray(report.caps) ? report.caps : [];
+      if (caps.length) {
+        const sec = el('section', 'resenha-an-section');
+        sec.append(heading('O que ele faz (comportamento provável)'));
+        for (const cap of caps) {
+          const card = el('div', 'resenha-an-cap');
+          card.dataset.sev = cap.severityKey || ANALYZER_SEV_KEYS[cap.severity] || 'info';
+          const top = el('div', 'resenha-an-cap-top');
+          top.append(el('span', 'resenha-an-cap-title', cap.title || cap.id), el('span', 'resenha-an-sev', cap.severityLabel || 'info'));
+          card.append(top, el('div', 'resenha-an-cap-summary', cap.summary || ''));
+          if (cap.notes?.length) {
+            const ul = el('ul', 'resenha-an-notes');
+            for (const note of cap.notes) ul.append(el('li', '', note));
+            card.append(ul);
+          }
+          if (cap.apis?.length) {
+            const row = el('div', 'resenha-an-row');
+            row.append(el('span', 'resenha-an-row-label', 'APIs'));
+            row.append(chipList(cap.apis, 14));
+            card.append(row);
+          }
+          if (cap.strings?.length) {
+            const row = el('div', 'resenha-an-row');
+            row.append(el('span', 'resenha-an-row-label', 'Strings'));
+            row.append(chipList(cap.strings, 4));
+            card.append(row);
+          }
+          sec.append(card);
+        }
+        resultEl.append(sec);
+      }
+
+      // Estrutura PE
+      const pe = report.pe;
+      if (pe) {
+        const sec = el('section', 'resenha-an-section');
+        sec.append(heading('Estrutura PE'));
+        const list = el('dl', 'resenha-an-meta');
+        kv(list, 'Formato', pe.format + ' (' + pe.arch + ') · ' + pe.machine + ' ' + pe.machineLabel + (pe.dll ? ' · DLL' : '') + (pe.dotnet ? ' · .NET (' + ((pe.dotnetFlags || []).join(', ') || 'CLR') + ')' : ''));
+        kv(list, 'Subsistema', pe.subsystemLabel);
+        kv(list, 'Entry point', code(pe.entryPoint + ' · image base ' + pe.imageBase));
+        kv(list, 'Compilado em', (pe.timestamp || 'desconhecido') + (pe.timestampNote ? ' (' + pe.timestampNote + ')' : '') + ' · linker ' + pe.linker);
+        kv(list, 'Proteções', 'ASLR=' + (pe.dllCharacteristics?.aslr ? 'sim' : 'não') + ' · DEP=' + (pe.dllCharacteristics?.dep ? 'sim' : 'não') + ' · CFG=' + (pe.dllCharacteristics?.cfg ? 'sim' : 'não') + ' · HighEntropyVA=' + (pe.dllCharacteristics?.highEntropyVa ? 'sim' : 'não'));
+        kv(list, 'Imports/Exports', (pe.importCount || 0) + ' função(ões) em ' + (pe.imports?.length || 0) + ' DLL(s)' + (pe.exportCount ? ' · ' + pe.exportCount + ' export(s)' : ''));
+        const ver = pe.resources?.version || {};
+        const verPairs = Object.keys(ver).filter(k => ver[k]).map(k => k + '=' + ver[k]);
+        if (verPairs.length) kv(list, 'Versão (recursos)', verPairs.join(' · '));
+        const man = pe.resources?.manifest;
+        if (man?.executionLevel || man?.autoElevate || man?.uiAccess) kv(list, 'Manifesto', 'executionLevel=' + (man.executionLevel || '—') + (man.uiAccess ? ' · uiAccess=true' : '') + (man.autoElevate ? ' · autoElevate=true' : ''));
+        if (pe.security?.present) kv(list, 'Assinatura', 'presente (' + pe.security.size + ' bytes)' + (pe.security.certificates?.length ? ' — ' + pe.security.certificates.join(' / ') : '') + ' · validade não verificada');
+        else kv(list, 'Assinatura', 'ausente (sem Authenticode)');
+        if (pe.overlay?.present) kv(list, 'Overlay', pe.overlay.size + ' bytes após a última seção (entropia ' + pe.overlay.entropy + ')');
+        if (pe.tlsCallbacks) kv(list, 'TLS callbacks', String(pe.tlsCallbacks));
+        if (pe.pdb) kv(list, 'PDB', code(pe.pdb));
+        if (pe.packerHints?.length) kv(list, 'Heurísticas', pe.packerHints.join(' · '));
+        sec.append(list);
+
+        if (Array.isArray(pe.sections) && pe.sections.length) {
+          sec.append(heading('Seções', 'resenha-an-subh'));
+          const table = el('table', 'resenha-an-table');
+          const thead = el('thead');
+          const hr = el('tr');
+          for (const h of ['Nome', 'Entropia', 'Virtual', 'Raw', 'Flags', 'Proteção']) hr.append(el('th', '', h));
+          thead.append(hr);
+          const tbody = el('tbody');
+          for (const s of pe.sections.slice(0, 64)) {
+            const tr = el('tr');
+            if (s.suspicious) tr.className = 'resenha-an-warn';
+            tr.append(
+              el('td', '', s.name),
+              el('td', 'resenha-an-num', String(s.entropy)),
+              el('td', 'resenha-an-mono', '0x' + Number(s.virtualAddress || 0).toString(16)),
+              el('td', 'resenha-an-num', String(s.rawSize)),
+              el('td', 'resenha-an-mono', s.flags + ' ' + (s.flagsList || []).join(', ')),
+              el('td', '', (s.executable && s.write) ? 'gravável e executável' : s.suspicious ? 'suspeita' : '')
+            );
+            tbody.append(tr);
+          }
+          table.append(thead, tbody);
+          sec.append(table);
+        }
+
+        if (Array.isArray(pe.imports) && pe.imports.length) {
+          sec.append(heading('Importações por DLL', 'resenha-an-subh'));
+          const wrap = el('div', 'resenha-an-details');
+          for (const imp of pe.imports.slice(0, 80)) {
+            const det = el('details', 'resenha-an-detail');
+            det.append(el('summary', '', imp.dll + ' · ' + imp.functions.length + ' função(ões)'));
+            const fns = imp.functions.slice(0, 90);
+            det.append(chipList(fns, 90, 'resenha-an-chips resenha-an-chips-fns'));
+            if (imp.functions.length > fns.length) det.append(el('div', 'resenha-an-more', '… +' + (imp.functions.length - fns.length) + ' funções'));
+            wrap.append(det);
+          }
+          sec.append(wrap);
+        }
+
+        if (Array.isArray(pe.exports) && pe.exports.length) {
+          sec.append(heading('Exportações', 'resenha-an-subh'));
+          const det = el('details', 'resenha-an-detail');
+          det.append(el('summary', '', (pe.exportDll || 'exports') + ' · ' + (pe.exportCount || pe.exports.length) + ' nome(s)'));
+          det.append(chipList(pe.exports.map(e => e.name), 120));
+          sec.append(det);
+        }
+        resultEl.append(sec);
+      }
+
+      // Script
+      if (report.script) {
+        const sc = report.script;
+        const sec = el('section', 'resenha-an-section');
+        sec.append(heading('Script'));
+        const info = el('dl', 'resenha-an-meta');
+        kv(info, 'Linguagem', sc.language + ' · ' + sc.lines + ' linha(s) · ' + sc.chars + ' caractere(s)' + (sc.truncated ? ' · leitura truncada em 4 MB' : ''));
+        sec.append(info);
+        if (Array.isArray(sc.suspicious) && sc.suspicious.length) {
+          sec.append(heading('Linhas suspeitas', 'resenha-an-subh'));
+          const list = el('ul', 'resenha-an-notes');
+          for (const hit of sc.suspicious.slice(0, 30)) list.append(el('li', '', 'Linha ' + hit.line + ' — ' + hit.rule + ': ' + String(hit.text || '').slice(0, 200)));
+          sec.append(list);
+        }
+        resultEl.append(sec);
+      }
+
+      // Documento / pacote
+      if (report.document) {
+        const doc = report.document;
+        const sec = el('section', 'resenha-an-section');
+        sec.append(heading('Documento'));
+        const info = el('dl', 'resenha-an-meta');
+        kv(info, 'Formato', doc.format || '');
+        const flags = doc.flags || {};
+        const on = Object.keys(flags).filter(k => flags[k] === true || (Array.isArray(flags[k]) && flags[k].length));
+        if (on.length) kv(info, 'Sinalizações', on.map(k => k + '=' + (Array.isArray(flags[k]) ? flags[k].slice(0, 6).join(', ') : 'sim')).join(' · '));
+        sec.append(info);
+        resultEl.append(sec);
+      }
+      if (report.archive) {
+        const ar = report.archive;
+        const sec = el('section', 'resenha-an-section');
+        sec.append(heading('Pacote'));
+        const info = el('dl', 'resenha-an-meta');
+        kv(info, 'Formato', (ar.format || '') + ' · ' + (ar.count || 0) + ' entrada(s)');
+        if (ar.flags?.macros) kv(info, 'Macros', 'contém vbaProject.bin');
+        if (ar.flags?.executables?.length) kv(info, 'Executáveis/scripts', ar.flags.executables.slice(0, 12).join(', '));
+        sec.append(info);
+        if (Array.isArray(ar.entries) && ar.entries.length) {
+          sec.append(chipList(ar.entries.map(e => e.name), 40));
+        }
+        resultEl.append(sec);
+      }
+
+      // Strings relevantes
+      const st = report.strings || {};
+      const groupDefs = [['urls', 'URLs'], ['domains', 'Domínios'], ['ips', 'IPs'], ['registry', 'Registro'], ['commands', 'Comandos'], ['credentials', 'Credenciais/armazenamentos'], ['defense', 'Defesa/AMSI/ETW'], ['evasion', 'Evasão/VM'], ['encoding', 'Base64/Hex'], ['crypto', 'Cripto/resgate'], ['paths', 'Caminhos'], ['emails', 'E-mails']];
+      const nonEmpty = groupDefs.filter(([k]) => Array.isArray(st[k]) && st[k].length);
+      if (nonEmpty.length) {
+        const sec = el('section', 'resenha-an-section');
+        sec.append(heading('Strings relevantes'));
+        const wrap = el('div', 'resenha-an-details');
+        for (const [k, label] of nonEmpty) {
+          const arr = st[k];
+          const det = el('details', 'resenha-an-detail');
+          det.append(el('summary', '', label + ' · ' + arr.length));
+          det.append(chipList(arr.map(v => String(v)), 40));
+          wrap.append(det);
+        }
+        sec.append(wrap);
+        if (st.stats?.truncated) sec.append(el('div', 'resenha-an-hint', 'Leitura de strings limitada a 56 MB iniciais + 8 MB finais' + (st.stats.total ? ' (' + st.stats.total + ' strings analisadas)' : '') + '.'));
+        resultEl.append(sec);
+      }
+
+      if (Array.isArray(report.notes) && report.notes.length) {
+        const sec = el('section', 'resenha-an-section');
+        sec.append(heading('Observações'));
+        const list = el('ul', 'resenha-an-notes');
+        for (const note of report.notes) list.append(el('li', '', note));
+        sec.append(list);
+        resultEl.append(sec);
+      }
+    }
+
+    async function analyze(pathArg) {
+      if (busy) return;
+      busy = true;
+      btnChoose.disabled = true;
+      drop.classList.add('resenha-an-busy');
+      reportText = '';
+      resultEl.hidden = true;
+      resultEl.replaceChildren();
+      btnCopy.hidden = true;
+      btnSend.hidden = true;
+      const name = pathArg ? String(pathArg).split(/[\\/]/).pop() : '';
+      setStatus(name ? 'Analisando ' + name + '… (somente leitura)' : 'Aguardando a escolha do arquivo…', 'busy');
+      try {
+        const result = await api.analyzeFile(pathArg ? { path: pathArg } : {});
+        if (result?.canceled) { setStatus('', ''); return; }
+        if (!result?.ok || !result.report) { setStatus('Falha na análise: ' + (result?.error || 'erro desconhecido'), 'error'); return; }
+        reportText = result.text || '';
+        renderReport(result.report);
+        resultEl.hidden = false;
+        btnCopy.hidden = !reportText;
+        btnSend.hidden = !reportText;
+        setStatus('Análise concluída — ' + result.report.file.sizeText + ' · risco ' + result.report.risk.label + ' (' + result.report.risk.score + '/100).', 'ok');
+      } catch (error) {
+        setStatus('Falha na análise: ' + (error?.message || String(error)), 'error');
+      } finally {
+        busy = false;
+        btnChoose.disabled = false;
+        drop.classList.remove('resenha-an-busy');
+      }
+    }
+
+    btnChoose.onclick = event => { event.stopPropagation(); analyze(''); };
+    drop.onclick = event => { if (event.target.closest('button')) return; analyze(''); };
+    drop.onkeydown = event => {
+      if (event.target.closest('button')) return;
+      if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); analyze(''); }
+    };
+    drop.ondragover = event => { event.preventDefault(); drop.classList.add('resenha-an-drag'); };
+    drop.ondragleave = () => drop.classList.remove('resenha-an-drag');
+    drop.ondrop = event => {
+      event.preventDefault();
+      drop.classList.remove('resenha-an-drag');
+      const file = event.dataTransfer?.files?.[0];
+      if (!file) return;
+      const filePath = window.electron?.getPathForFile?.(file) || file.path || '';
+      if (!filePath) { setStatus('Não foi possível obter o caminho do arquivo arrastado. Use Escolher arquivo.', 'error'); return; }
+      analyze(filePath);
+    };
+    btnCopy.onclick = async () => {
+      if (!reportText) return;
+      try { await navigator.clipboard.writeText(reportText); toast('Relatório copiado para a área de transferência.'); }
+      catch { toast('Não foi possível copiar o relatório para a área de transferência.'); }
+    };
+    btnSend.onclick = () => {
+      if (!reportText) return;
+      const editor = composerEditor();
+      if (!editor) return toast('Abra uma conversa para enviar o relatório ao chat.');
+      const current = (editor.innerText || '').replace(/\u200b/g, '');
+      const payload = (current.trim() ? '\n\n' : '') + reportText;
+      editor.focus();
+      const selection = window.getSelection();
+      const range = document.createRange();
+      range.selectNodeContents(editor);
+      range.collapse(false);
+      selection.removeAllRanges();
+      selection.addRange(range);
+      let applied = false;
+      try { applied = document.execCommand('insertText', false, payload); } catch { applied = false; }
+      if (applied) editor.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: payload }));
+      else replace(editor, current + payload);
+      closeModal(dialog);
+      toast('Relatório inserido no compositor. Revise antes de enviar.');
+    };
+    btnClose.onclick = () => closeModal(dialog);
+    dialog.addEventListener('cancel', event => { event.preventDefault(); closeModal(dialog); });
+    document.body.append(dialog);
+    dialog.showModal();
+  }
+
   // Modal de Fundo: escolhe uma imagem do PC (dialogo nativo no main), volta ao padrao ou
   // desliga o fundo. O preview usa a mesma data URL ja carregada pelo applyWallpaper.
   function openWallpaperModal(host) {
@@ -2930,6 +3300,7 @@
     bar.querySelectorAll('.resenha-system').forEach(b => { b.onclick = useSystem; });
     bar.querySelectorAll('.resenha-autowarp').forEach(b => { b.onclick = toggleAutoWarp; });
     bar.querySelectorAll('.resenha-jailbreak').forEach(b => { b.onclick = e => createJailbreak(e.currentTarget); });
+    bar.querySelectorAll('.resenha-analyze').forEach(b => { b.onclick = () => openAnalyzerModal(); });
     bar.querySelectorAll('.resenha-improve').forEach(b => { b.onclick = e => improve(bar, e.currentTarget); });
     bar.querySelectorAll('.resenha-jailbreak-lib').forEach(b => { b.onclick = () => openJailbreakModal(); });
     bar.querySelectorAll('.resenha-update-pill').forEach(b => { b.onclick = () => installUpdateFromPill(); });
@@ -2979,6 +3350,7 @@
         <button type="button" class="resenha-autowarp" aria-pressed="false" title="Auto-rotação: ao aparecer a mensagem de limite grátis no chat, troca o IP pelo método escolhido e envia a continuação">Auto-rotação</button>
         <button type="button" class="resenha-system" title="Voltar à conexão normal do computador (sem WARP/Tor/VPN)">Internet normal</button>
         <button type="button" class="resenha-jailbreak" title="Cria uma conversa nova com a skill jailbreak-creator-v12: entrevista curta com persona, apelido e nível de agressividade personalizados">Criar Jailbreak</button>
+        <button type="button" class="resenha-analyze" title="Analisar um arquivo (.exe, .dll, script, documento, pacote) sem executá-lo: estrutura, indicadores de risco e o que ele provavelmente faz">Analisar arquivo</button>
         <button type="button" class="resenha-improve" title="Reescreve o prompt do compositor: usa o modelo conectado e cai para organização local se a IA falhar">+ Melhorar</button>
         <button type="button" class="resenha-undo" hidden title="Restaurar o texto original">Desfazer</button>
         <button type="button" class="resenha-jailbreak-lib" data-active="false" title="Biblioteca de jailbreaks do projeto e colar texto">Jailbreak</button>
