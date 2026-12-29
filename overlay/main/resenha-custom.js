@@ -601,7 +601,7 @@ ipcMain.handle('resenha:auto-warp-set', async (event, value) => {
 ipcMain.handle('resenha:clear-free-limit', async (event, options) => {
   check(event);
   const result = freeLimitReset.clearFreeLimit({ profileRoot: paths.profile });
-  const reload = options?.reload !== false;
+  const reload = options?.reload !== false && !result.error;
   if (reload) {
     const win = BrowserWindow.fromWebContents(event.sender);
     if (win && !win.isDestroyed()) {

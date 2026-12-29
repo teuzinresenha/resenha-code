@@ -1549,7 +1549,17 @@
       button.textContent = 'Destravando…';
       try {
         const result = await api.clearFreeLimit({ reload: true });
-        if (result && result.error) toast('Não foi possível limpar o bloqueio: ' + result.error);
+        if (result && result.error) {
+          button.dataset.busy = '0';
+          button.disabled = false;
+          button.textContent = 'Já rotacionei · destravar compositor';
+          toast('Não foi possível limpar o bloqueio: ' + result.error);
+        } else if (result && result.reload === false) {
+          button.dataset.busy = '0';
+          button.disabled = false;
+          button.textContent = 'Já rotacionei · destravar compositor';
+          toast('Estado limpo (' + (result.cleared || 0) + ' registro(s)). Recarregue a janela se o painel continuar.');
+        }
       } catch (error) {
         button.dataset.busy = '0';
         button.disabled = false;
