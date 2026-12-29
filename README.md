@@ -18,11 +18,11 @@
 <p align="center">
   <a href="https://github.com/teuzinresenha/resenha-code/releases"><b>Baixar instalador</b></a>
   &nbsp;·&nbsp;
-  <a href="#-por-que-usar-o-resenha-code">Por que usar</a>
+  <a href="#por-que-usar-o-resenha-code">Por que usar</a>
   &nbsp;·&nbsp;
-  <a href="#-o-que-tem-no-resenha-code">Recursos</a>
+  <a href="#o-que-tem-no-resenha-code">Recursos</a>
   &nbsp;·&nbsp;
-  <a href="#-contribuir">Contribuir</a>
+  <a href="#contribuir">Contribuir</a>
 </p>
 
 ---
@@ -76,7 +76,7 @@ com os dados vivendo na própria máquina. Nada aqui é oficial do OpenCode.
 - **Painel da sessão**: aba **Contexto** com resumo de tokens, custo, mensagens, limite de contexto e composição detalhada do consumo; abas **Revisão**, **Navegador** e **Terminal** no mesmo painel lateral.
 - **Contexto em detalhe**: anel de uso, total de tokens, maior consumidor em destaque, barra proporcional, porcentagem e valor de cada categoria (cache de leitura, entrada, raciocínio, saída e cache de escrita), tokens restantes e média por mensagem.
 - **Atalho direto**: `Ctrl + Alt + C` abre/fecha o painel de Contexto.
-- **Compositor com ações rápidas**: `WARP ON`, `Rotacionar IP`, `Auto-rotação`, `Internet normal`, `+ Melhorar` (reescreve o prompt), biblioteca de prompts e microfone.
+- **Compositor com ações rápidas**: botão **Rede** (método WARP, Tor, VPN ou comando próprio), `Rotacionar IP`, `Auto-rotação`, `Internet normal`, `Criar Jailbreak`, `+ Melhorar` (reescreve o prompt), `Desfazer`, biblioteca de `Jailbreak`, biblioteca de prompts e microfone para ditado.
 - **Entrada de contexto**: botões de nova aba para Contexto, Revisão, Navegador, Terminal e abrir arquivo do projeto.
 - **Terminal e navegador integrados**, com endereço em português e visual combinando com o tema.
 
@@ -96,8 +96,8 @@ com os dados vivendo na própria máquina. Nada aqui é oficial do OpenCode.
 
 ### Rede e conectividade
 
-- **WARP ON / Rotacionar IP**: liga o Cloudflare WARP e troca o IP de saída.
-- **Auto-rotação**: daemon AutoWARP incluído, que acompanha limites de provedor e troca o IP automaticamente quando necessário.
+- **Rede / Rotacionar IP**: escolha o método (Cloudflare WARP, Tor, VPN detectada ou comando próprio) e troque o IP de saída com um clique.
+- **Auto-rotação**: daemon AutoWARP incluído, que acompanha limites de provedor e troca o IP automaticamente quando necessário, enviando a continuação da mensagem.
 - **Internet normal**: encerra proxy/WARP e usa a conexão direta do PC.
 - **Rede Tor** (opcional, com Tor Browser instalado) e detecção de VPNs conhecidas para usar o método de rotação disponível.
 - **Comando próprio**: use um comando do seu ambiente para trocar o IP.
@@ -138,7 +138,8 @@ com os dados vivendo na própria máquina. Nada aqui é oficial do OpenCode.
 ```
 
 **Requisitos:** Windows 10/11 x64, conexão com a internet para os provedores de modelo e cerca de
-1,5 GB livres em disco. O Cloudflare WARP é opcional e pode ser instalado pelo próprio setup.
+3 GB livres em disco (o instalador ocupa ~944 MB e usa espaço temporário para extrair os ~1,75 GB do
+payload). O Cloudflare WARP é opcional e pode ser instalado pelo próprio setup.
 
 **Desinstalação:** Aplicativos → Resenha Code → Desinstalar, ou `uninstall.exe /silent /purge` para
 remover também perfil e configurações.
