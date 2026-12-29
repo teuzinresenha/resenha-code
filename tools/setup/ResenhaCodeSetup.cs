@@ -19,9 +19,9 @@ using Microsoft.Win32;
 [assembly: AssemblyProduct("Resenha Code")]
 [assembly: AssemblyDescription("Instalador do Resenha Code: OpenCode modificado + Auto WARP")]
 [assembly: AssemblyCompany("Resenha Code")]
-[assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
-[assembly: AssemblyInformationalVersion("1.0.0")]
+[assembly: AssemblyVersion("1.0.1.0")]
+[assembly: AssemblyFileVersion("1.0.1.0")]
+[assembly: AssemblyInformationalVersion("1.0.1")]
 
 namespace ResenhaSetup
 {
@@ -38,7 +38,7 @@ namespace ResenhaSetup
 
     internal static class Program
     {
-        public const string Version = "1.0.0";
+        public const string Version = "1.0.1";
         public const string ResourceName = "payload.zip";
         public const string WarpMsiUrl = "https://1111-releases.cloudflareclient.com/windows/Cloudflare_WARP_Release-x64.msi";
 
