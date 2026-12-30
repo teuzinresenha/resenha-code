@@ -66,6 +66,8 @@ function createLibrary({ configDir, defaultAgentsFile, defaultJailbreaksDir }) {
   const legacyName = encoded => Buffer.from(encoded, 'base64').toString();
   const LEGACY_BOOT_RE = new RegExp('(?:' + [legacyName('U1BJS0VSQ09ERQ=='), legacyName('U3Bpa2Vy'), legacyName('YXJ0aXZl')].join('|') + ')-BOOT:', 'i');
   const LEGACY_TITLE_RE = new RegExp('^#\\s*(?:' + [legacyName('U3Bpa2VyQ29kZQ=='), legacyName('U3Bpa2Vy'), legacyName('QXJ0aXZl')].join('|') + ')\\b', 'im');
+  // Boots v1/v2 do proprio Resenha: tambem sao antigos e nao podem ficar junto do boot atual.
+  const OLD_RESENHA_BOOT_RE = /RESENHA-BOOT:[12]\b/;
 
   function trimEnd(text) {
     return String(text ?? '').replace(/\s+$/g, '');
@@ -177,7 +179,7 @@ function createLibrary({ configDir, defaultAgentsFile, defaultJailbreaksDir }) {
     const raw = readAgents();
     const hadBlock = LEGACY_START_RE.test(raw);
     let base = trimEnd(stripBlock(raw));
-    const legacyBoot = !base.trim() || LEGACY_BOOT_RE.test(base) || LEGACY_TITLE_RE.test(base);
+    const legacyBoot = !base.trim() || LEGACY_BOOT_RE.test(base) || LEGACY_TITLE_RE.test(base) || OLD_RESENHA_BOOT_RE.test(base);
     if (legacyBoot) {
       // Nunca carrega o boot antigo (v1/v2) junto com o jailbreak: parte do boot atual (v5).
       if (!hadBlock) writeBackup(fallback);
@@ -185,8 +187,9 @@ function createLibrary({ configDir, defaultAgentsFile, defaultJailbreaksDir }) {
     } else {
       // Preserva o AGENTS.md do operador; na primeira ativacao guarda para o desativar.
       if (!hadBlock) writeBackup(base);
-      // Sem o boot atual (v3 a v9), o jailbreak entraria sem as regras base do Resenha Code.
-      if (fallback && !/RESENHA-BOOT:[3-9]/.test(base)) base = fallback + (base.trim() ? '\n\n' + base.replace(/^\s+/, '') : '');
+      // Sem o boot atual (v3+), o jailbreak entraria sem as regras base do Resenha Code.
+      // O numero tem dois digitos desde o boot 10: aceitar [3-9] ou qualquer numero de 2+ digitos.
+      if (fallback && !/RESENHA-BOOT:(?:[3-9]|\d{2,})\b/.test(base)) base = fallback + (base.trim() ? '\n\n' + base.replace(/^\s+/, '') : '');
     }
     const saved = save(projectDir, { name: payload?.name, text });
     writeAgents(buildAgents(base, { name: saved.name, text }));

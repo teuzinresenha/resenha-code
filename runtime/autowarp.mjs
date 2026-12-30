@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { execFile, spawn } from 'node:child_process';
+import { execFile, spawn, spawnSync } from 'node:child_process';
 import http from 'node:http';
 import tls from 'node:tls';
 import { fileURLToPath } from 'node:url';
@@ -25,6 +25,7 @@ const STATE_DIR = process.env.AUTOWARP_STATE_DIR || (process.platform === 'win32
 const STATE_FILE = path.join(STATE_DIR, 'state.json');
 const LOG_FILE = path.join(STATE_DIR, 'autowarp.log');
 const PID_FILE = path.join(STATE_DIR, 'daemon.pid');
+const HEARTBEAT_FILE = path.join(STATE_DIR, 'heartbeat.json');
 const STOP_FILE = path.join(STATE_DIR, 'stop.flag');
 const CONFIG_FILE = process.env.AUTOWARP_CONFIG || path.join(STATE_DIR, 'config.json');
 
@@ -140,6 +141,7 @@ function interruptibleSleep(ms) {
   return new Promise(resolve => {
     const deadline = Date.now() + ms;
     const timer = setInterval(() => {
+      writeHeartbeat();
       if (Date.now() >= deadline || stopRequested()) { clearInterval(timer); resolve(); }
     }, 150);
   });
@@ -159,6 +161,61 @@ function readPid() {
 }
 function isAlive(pid) {
   try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; }
+}
+
+function readHeartbeat() {
+  try {
+    const hb = JSON.parse(fs.readFileSync(HEARTBEAT_FILE, 'utf8'));
+    return hb && Number.isInteger(hb.pid) ? hb : { pid: 0, at: 0 };
+  } catch { return { pid: 0, at: 0 }; }
+}
+let lastHeartbeatAt = 0;
+function writeHeartbeat(force = false) {
+  const now = Date.now();
+  if (!force && now - lastHeartbeatAt < 1000) return;
+  lastHeartbeatAt = now;
+  try {
+    ensureStateDir();
+    const tmp = HEARTBEAT_FILE + '.' + process.pid + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify({ pid: process.pid, at: now }));
+    fs.renameSync(tmp, HEARTBEAT_FILE);
+  } catch {}
+}
+
+// O PID em daemon.pid pode ser reciclado pelo Windows depois que o daemon morre
+// (ex.: taskkill/queda de energia). Conferir so process.kill(pid, 0) faz o daemon
+// novo desistir de subir e o stop matar um processo alheio; por isso a linha de
+// comando do PID e conferida antes de tratar o processo como AutoWARP.
+const cmdLineCache = new Map();
+function processCommandLine(pid) {
+  if (cmdLineCache.has(pid)) return cmdLineCache.get(pid);
+  let cmd = '';
+  try {
+    if (process.platform === 'win32') {
+      const r = spawnSync('powershell.exe', [
+        '-NoLogo', '-NoProfile', '-NonInteractive', '-Command',
+        `(Get-CimInstance Win32_Process -Filter "ProcessId=${Number(pid)}" -ErrorAction SilentlyContinue).CommandLine`
+      ], { encoding: 'utf8', timeout: 5000, windowsHide: true });
+      cmd = String(r.stdout || '').trim();
+    } else {
+      const r = spawnSync('ps', ['-p', String(Number(pid)), '-o', 'args='], { encoding: 'utf8', timeout: 5000 });
+      cmd = String(r.stdout || '').trim();
+    }
+  } catch {}
+  cmdLineCache.set(pid, cmd);
+  return cmd;
+}
+function isDaemonProcess(pid) {
+  if (!Number.isInteger(pid) || pid <= 0 || !isAlive(pid)) return false;
+  const cmd = processCommandLine(pid);
+  if (cmd) return /autowarp\.mjs/i.test(cmd) && /__daemon/i.test(cmd);
+  // Sem permissao para ler a linha de comando: aceita pelo heartbeat recente do daemon.
+  const hb = readHeartbeat();
+  return hb.pid === pid && Date.now() - hb.at < 10 * 60_000;
+}
+function clearDaemonFiles(pid) {
+  try { if (!pid || readPid() === pid) fs.rmSync(PID_FILE, { force: true }); } catch {}
+  try { const hb = readHeartbeat(); if (!pid || hb.pid === pid) fs.rmSync(HEARTBEAT_FILE, { force: true }); } catch {}
 }
 
 function readState() {
@@ -720,8 +777,10 @@ async function daemonMain(foreground) {
   mirrorConsole = foreground;
   try { fs.rmSync(STOP_FILE, { force: true }); } catch {}
   const prior = readPid();
-  if (prior && prior !== process.pid && isAlive(prior)) { log(`AutoWARP já está rodando (pid ${prior}); saindo`); return; }
+  if (prior && prior !== process.pid && isDaemonProcess(prior)) { log(`AutoWARP já está rodando (pid ${prior}); saindo`); return; }
+  if (prior && prior !== process.pid) log(`pid antigo ${prior} em daemon.pid não é o AutoWARP; assumindo o controle`);
   fs.writeFileSync(PID_FILE, String(process.pid));
+  writeHeartbeat();
   process.on('unhandledRejection', e => log('rejeição não tratada: ' + (e?.stack || e?.message || e)));
   process.on('SIGINT', () => { stopping = true; });
   process.on('SIGTERM', () => { stopping = true; });
@@ -755,6 +814,7 @@ async function daemonMain(foreground) {
       while (queue.length && !stopRequested()) await handleEvent(cfg, state, queue.shift());
 
       state.heartbeat = Date.now();
+      writeHeartbeat();
       // poda: eventos de sessões que sumiram há mais de 30 dias
       const cutoff = Date.now() - 30 * 86400_000;
       for (const [k, v] of Object.entries(state.handled)) if (!(v > cutoff)) delete state.handled[k];
@@ -764,7 +824,7 @@ async function daemonMain(foreground) {
     }
   } finally {
     log('AutoWARP encerrado');
-    try { if (readPid() === process.pid) fs.rmSync(PID_FILE, { force: true }); } catch {}
+    clearDaemonFiles(process.pid);
     try { fs.rmSync(STOP_FILE, { force: true }); } catch {}
   }
 }
@@ -781,7 +841,7 @@ function printLogTail(n) {
 async function statusReport() {
   const cfg = loadConfig();
   const pid = readPid();
-  const alive = !!(pid && isAlive(pid));
+  const alive = !!(pid && isDaemonProcess(pid));
   const st = readState();
   console.log(`AutoWARP: ${alive ? 'ATIVO' : 'parado'}${alive ? ` — pid ${pid} — heartbeat ${fmtAgo(st.heartbeat)}` : ''}`);
   if (alive && st.services?.length) console.log('Vigiando: ' + st.services.map(s => `${s.label} v${s.version} [${s.origin}]`).join('; '));
@@ -810,7 +870,8 @@ async function statusReport() {
 async function cmdStart() {
   ensureStateDir();
   const pid = readPid();
-  if (pid && isAlive(pid)) { console.log(`AutoWARP já está ativo (pid ${pid}).`); await statusReport(); return 0; }
+  if (pid && isDaemonProcess(pid)) { console.log(`AutoWARP já está ativo (pid ${pid}).`); await statusReport(); return 0; }
+  if (pid) clearDaemonFiles(pid);
   try { fs.rmSync(STOP_FILE, { force: true }); } catch {}
   const child = spawn(process.execPath, [SCRIPT, '__daemon'], { detached: true, stdio: 'ignore', windowsHide: true, env: process.env });
   child.unref();
@@ -827,12 +888,17 @@ async function cmdStart() {
 
 async function cmdStop() {
   const pid = readPid();
-  if (!pid || !isAlive(pid)) { console.log('AutoWARP não está rodando.'); try { fs.rmSync(PID_FILE, { force: true }); } catch {} return 0; }
+  if (!pid || !isDaemonProcess(pid)) {
+    if (pid) { console.log(`pid ${pid} em daemon.pid não é o AutoWARP; arquivo antigo removido.`); clearDaemonFiles(pid); }
+    console.log('AutoWARP não está rodando.');
+    return 0;
+  }
   try { ensureStateDir(); fs.writeFileSync(STOP_FILE, String(Date.now())); } catch {}
   const deadline = Date.now() + 8000;
   while (Date.now() < deadline && isAlive(pid)) await sleep(200);
-  if (isAlive(pid)) { try { process.kill(pid); } catch {} await sleep(400); }
-  try { fs.rmSync(PID_FILE, { force: true }); fs.rmSync(STOP_FILE, { force: true }); } catch {}
+  if (isAlive(pid) && isDaemonProcess(pid)) { try { process.kill(pid); } catch {} await sleep(400); }
+  clearDaemonFiles(pid);
+  try { fs.rmSync(STOP_FILE, { force: true }); } catch {}
   console.log(isAlive(pid) ? `Não consegui encerrar o processo ${pid}.` : 'AutoWARP desligado.');
   return isAlive(pid) ? 1 : 0;
 }

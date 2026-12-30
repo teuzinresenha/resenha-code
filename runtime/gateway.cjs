@@ -33,9 +33,21 @@ function modelId(model) {
   return [model && model.providerID, model && (model.modelID ?? model.id)].filter(Boolean).join('/');
 }
 
+// O servico local marca os modelos do catalogo com type: "chat"; os modelos de provedores
+// personalizados (campo providers do opencode.json, gravado por Resenha Code) chegam sem
+// "type" e com capabilities.output = ["text"]. Sem aceitar os dois formatos o gateway
+// escondia justamente os modelos do provedor do proprio usuario.
+function isChatModel(model) {
+  if (!model || typeof model !== 'object' || model.enabled === false) return false;
+  if (model.type === 'chat') return true;
+  if (model.type !== undefined && model.type !== null) return false;
+  const output = model.capabilities && Array.isArray(model.capabilities.output) ? model.capabilities.output : null;
+  return output ? output.includes('text') : true;
+}
+
 function chatModels(models) {
   if (!Array.isArray(models)) return [];
-  return models.filter(model => model && typeof model === 'object' && model.type === 'chat' && model.enabled !== false
+  return models.filter(model => isChatModel(model)
     && typeof (model.modelID ?? model.id) === 'string' && (model.modelID ?? model.id) && typeof model.providerID === 'string' && model.providerID);
 }
 

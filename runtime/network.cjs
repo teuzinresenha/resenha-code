@@ -157,6 +157,16 @@ async function ensureWarpProxyMode(deps = {}) {
   let settings = await run(['settings']);
   let port = parseWarpProxyPort(settings);
   let switched = false;
+  let protocolChanged = false;
+  // O modo proxy do WARP so conecta com MASQUE. Com WireGuard o warp-cli aceita o connect
+  // e derruba a conexao em silencio ("Proxy mode only supports MASQUE"); troca antes.
+  const protocol = (/WARP tunnel protocol:\s*(\S+)/i.exec(String(settings || '')) || [])[1];
+  if (protocol && protocol.toLowerCase() !== 'masque') {
+    await run(['tunnel', 'protocol', 'set', 'MASQUE']);
+    protocolChanged = true;
+    settings = await run(['settings']);
+    port = parseWarpProxyPort(settings) || port;
+  }
   if (!port) {
     await run(['mode', 'proxy']);
     switched = true;
@@ -166,9 +176,14 @@ async function ensureWarpProxyMode(deps = {}) {
     await run(['proxy', 'port', String(WARP_PROXY_PORT)]);
     port = parseWarpProxyPort(await run(['settings'])) || WARP_PROXY_PORT;
   }
+  if (protocolChanged && (await connected())) {
+    // A troca de protocolo so vale numa conexao nova.
+    try { await run(['disconnect']); } catch {}
+    await waitConnected(false, 6000);
+  }
   if (!(await connected())) {
     try { await run(['connect']); } catch {}
-    if (!(await waitConnected(true, 12000))) throw Error('O proxy local do Cloudflare WARP não conectou.');
+    if (!(await waitConnected(true, 8000))) throw Error('O proxy local do Cloudflare WARP não conectou.');
   }
   if (!(await waitPort(port, switched ? 5000 : 7000))) {
     // Troca de modo com a conexao antiga de pe: reinicia para o proxy subir.
