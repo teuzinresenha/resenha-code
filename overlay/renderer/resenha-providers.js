@@ -256,10 +256,21 @@
     }
   }
   let scheduled = false;
-  new MutationObserver(() => {
+  const run = () => { if (!scheduled) return; scheduled = false; mount(); };
+  const schedule = () => {
     if (scheduled) return;
     scheduled = true;
-    requestAnimationFrame(() => { scheduled = false; mount(); });
-  }).observe(document.getElementById('root'), { childList: true, subtree: true });
+    // rAF da prioridade ao frame; o timer cobre janela oculta/minimizada, onde o rAF fica
+    // pausado e o flag ficaria travado esperando um frame que nunca chega.
+    requestAnimationFrame(run);
+    setTimeout(run, 120);
+  };
+  new MutationObserver(schedule).observe(document.getElementById('root') || document.body, { childList: true, subtree: true });
+  // Vigia leve: se o observer for pausado com a janela em segundo plano, o painel de
+  // Provedores ainda recebe os cards.
+  setInterval(() => {
+    const pending = [...document.querySelectorAll('.settings-providers')].some(panel => !panel.querySelector('.resenha-gateway-section'));
+    if (pending) mount();
+  }, 1500);
   mount();
 })();

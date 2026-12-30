@@ -4,7 +4,7 @@ import {createRequire} from 'node:module';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 const require=createRequire(import.meta.url);
 const root=globalThis.resenhaPaths.install;
 const network=require(path.join(root,'runtime','network.cjs'));
@@ -44,13 +44,53 @@ function autoWarpStateDir() {
   return path.join(process.env.XDG_STATE_HOME || path.join(os.homedir(), '.local', 'state'), 'resenha-autowarp');
 }
 
-function autoWarpDaemonPid() {
+function autoWarpPidAlive(pid) {
+  try { process.kill(pid, 0); return true; }
+  catch (error) { return error?.code === 'EPERM'; }
+}
+
+const autoWarpCmdCache = new Map();
+function autoWarpPidCommand(pid, cacheKey) {
+  if (autoWarpCmdCache.has(cacheKey)) return autoWarpCmdCache.get(cacheKey);
+  let cmd = '';
   try {
-    const pid = Number(fs.readFileSync(path.join(autoWarpStateDir(), 'daemon.pid'), 'utf8').trim());
-    if (!Number.isInteger(pid) || pid <= 0) return null;
-    try { process.kill(pid, 0); return pid; }
-    catch (error) { return error?.code === 'EPERM' ? pid : null; }
+    if (process.platform === 'win32') {
+      const r = spawnSync('powershell.exe', [
+        '-NoLogo', '-NoProfile', '-NonInteractive', '-Command',
+        `(Get-CimInstance Win32_Process -Filter "ProcessId=${Number(pid)}" -ErrorAction SilentlyContinue).CommandLine`
+      ], { encoding: 'utf8', timeout: 5000, windowsHide: true });
+      cmd = String(r.stdout || '').trim();
+    } else {
+      const r = spawnSync('ps', ['-p', String(Number(pid)), '-o', 'args='], { encoding: 'utf8', timeout: 5000 });
+      cmd = String(r.stdout || '').trim();
+    }
+  } catch {}
+  autoWarpCmdCache.set(cacheKey, cmd);
+  return cmd;
+}
+
+// O Windows recicla PIDs: depois que o daemon morre sem apagar daemon.pid (taskkill, queda,
+// troca de script), o número pode pertencer a outro processo (ex.: o próprio Electron) e
+// process.kill(pid, 0) sozinho faria a UI dizer "daemon: true" e impediria o daemon de subir.
+// A linha de comando do PID confirma se ele é mesmo o AutoWARP; sem permissão de leitura,
+// vale o heartbeat recente gravado pelo próprio daemon.
+function autoWarpDaemonPid() {
+  const stateDir = autoWarpStateDir();
+  const pidFile = path.join(stateDir, 'daemon.pid');
+  let pid = 0;
+  let mtimeMs = 0;
+  try {
+    pid = Number(fs.readFileSync(pidFile, 'utf8').trim());
+    mtimeMs = fs.statSync(pidFile).mtimeMs;
   } catch { return null; }
+  if (!Number.isInteger(pid) || pid <= 0 || !autoWarpPidAlive(pid)) return null;
+  const cmd = autoWarpPidCommand(pid, pid + ':' + Math.trunc(mtimeMs));
+  if (cmd) return /autowarp\.mjs/i.test(cmd) && /__daemon/i.test(cmd) ? pid : null;
+  try {
+    const hb = JSON.parse(fs.readFileSync(path.join(stateDir, 'heartbeat.json'), 'utf8'));
+    if (hb?.pid === pid && Date.now() - Number(hb.at || 0) < 10 * 60_000) return pid;
+  } catch {}
+  return null;
 }
 
 function autoWarpNode() {
@@ -205,7 +245,13 @@ function check(event) {
 // resolve testando os caminhos possiveis para nao falhar com 401/credencial vencida.
 const serviceCache = { cfg: null, at: 0 };
 function serviceCandidates() {
-  const files = [paths.service, path.join(profile, SERVICE_FILE), path.join(os.homedir(), '.local', 'state', 'opencode', SERVICE_FILE)];
+  const files = [paths.service, path.join(profile, SERVICE_FILE)];
+  // O arquivo legado na home so vale para o perfil real; um perfil isolado nunca pode
+  // enxergar o sidecar do Resenha instalado (misturaria dados e credenciais).
+  const realProfile = path.join(process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming'), 'ai.resenha.desktop');
+  if (path.resolve(paths.profile).toLowerCase() === path.resolve(realProfile).toLowerCase()) {
+    files.push(path.join(os.homedir(), '.local', 'state', 'opencode', SERVICE_FILE));
+  }
   return [...new Set(files.filter(file => typeof file === 'string' && file))];
 }
 function readServiceFile(file) {

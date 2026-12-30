@@ -503,20 +503,21 @@ html[data-resenha-skin="infinity"] [data-slot="composer-actions"] > :first-child
   scrollbar-width: none;
 }
 
-/* Barra do Resenha dentro do composer: mesma linguagem, sempre em UMA linha.
-   Sem quebra/wrap (os botões não descem). Se faltar espaço, rola horizontalmente. */
+/* Barra do Resenha dentro do composer: dois grupos com a mesma linguagem, que quebram
+   para a linha de baixo quando falta espaço (nenhum botão some fora da tela). */
 html[data-resenha-skin="infinity"] .resenha-tools {
-  flex-wrap: nowrap !important;
-  overflow-x: auto !important;
-  overflow-y: hidden !important;
-  row-gap: 0 !important;
+  flex-wrap: wrap !important;
+  overflow: visible !important;
+  row-gap: 5px !important;
   border-bottom: 1px solid rgb(var(--studio-accent) / .08) !important;
   background: linear-gradient(90deg, rgb(var(--studio-accent) / .05), rgb(var(--studio-accent) / .015)) !important;
   border-radius: 19px 19px 0 0 !important;
   padding: 7px 7px !important;
-  gap: 4px !important;
+  gap: 5px 4px !important;
   font-family: Inter, ui-sans-serif, system-ui, sans-serif;
-  scrollbar-width: none;
+}
+html[data-resenha-skin="infinity"] .resenha-tools > .resenha-tools-group {
+  gap: 5px 4px !important;
 }
 html[data-resenha-skin="infinity"] .resenha-tools::-webkit-scrollbar { display: none; }
 html[data-resenha-skin="infinity"] .resenha-tools button,
@@ -791,6 +792,7 @@ html[data-resenha-skin="infinity"] .gb-v6-sb-welcome-name {
   text-overflow: ellipsis;
   transition: color .2s;
 }
+html[data-resenha-skin="infinity"] .gb-v6-sb-greeting.is-default .gb-v6-sb-welcome-name { font-size: 20px; letter-spacing: -.035em; }
 html[data-resenha-skin="infinity"] .gb-v6-sb-greeting:hover .gb-v6-sb-welcome-name { color: var(--studio-plot); }
 html[data-resenha-skin="infinity"] .gb-v6-sb-last-login {
   display: flex;

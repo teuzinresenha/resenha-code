@@ -153,7 +153,7 @@
     const statusText = dialog.querySelector('.resenha-jb-status-text');
     const folderEl = dialog.querySelector('.resenha-jb-folder');
     const search = dialog.querySelector('.resenha-jb-search');
-    const list = dialog.querySelector('.resenha-jb-list');
+    const list = dialog.querySelector('ul.resenha-jb-list:not(.resenha-jb-imports-list)');
     const text = dialog.querySelector('.resenha-jb-text');
     const nameInput = dialog.querySelector('.resenha-jb-name');
     const chars = dialog.querySelector('.resenha-jb-chars');
@@ -1370,12 +1370,31 @@
     if (restore && document.activeElement !== restore) restore.value = value?.ipRestore || '';
   }
 
+  function sidebarRightEdge() {
+    // A sidebar e uma camada fixa acima do conteudo; o painel nunca pode nascer embaixo dela.
+    const sidebar = document.querySelector('#vertical-tabs-sidebar, [data-slot="vertical-tabs-sidebar"]');
+    if (!sidebar) return 0;
+    const state = sidebar.getAttribute('data-state');
+    if (state === 'closed') return 0;
+    const style = getComputedStyle(sidebar);
+    if (style.display === 'none' || style.visibility === 'hidden') return 0;
+    const rect = sidebar.getBoundingClientRect();
+    if (rect.width <= 0 || rect.right <= 0) return 0;
+    return Math.min(window.innerWidth, Math.max(0, rect.right));
+  }
+
   function placeNetPanel(panel, anchor) {
     if (!panel || !anchor) return;
     const rect = anchor.getBoundingClientRect();
-    const width = Math.min(340, Math.max(220, window.innerWidth - 16));
+    const viewport = Math.max(220, window.innerWidth - 16);
+    const minLeft = Math.max(8, sidebarRightEdge() + 8);
+    const maxLeft = Math.max(minLeft, window.innerWidth - 8);
+    const width = Math.min(340, Math.max(200, maxLeft - minLeft), viewport);
+    // Abre alinhado pela esquerda do botao (o botao Rede fica no inicio da barra); se nao
+    // couber, encosta na borda direita e por fim respeita a sidebar.
+    const left = Math.max(minLeft, Math.min(maxLeft - width, rect.left));
     panel.style.width = width + 'px';
-    panel.style.left = Math.max(8, Math.min(window.innerWidth - width - 8, rect.right - width)) + 'px';
+    panel.style.left = left + 'px';
     panel.style.right = 'auto';
     panel.style.bottom = Math.max(8, window.innerHeight - rect.top + 8) + 'px';
   }
@@ -1761,6 +1780,52 @@
     return fromLink ? fromLink[0] : '';
   }
 
+  // A barra fica fixa sobre a coluna do chat (nao sobre a sidebar nem sobre o painel de
+  // contexto) e reserva a propria altura como padding no topo da timeline; mensagem nenhuma
+  // fica escondida atras dela.
+  let missionsObservedPanel = null;
+  let missionsResizeObserver = null;
+
+  function missionArea() {
+    const panel = document.querySelector('[data-slot="session-chat-panel"]');
+    if (panel) {
+      const rect = panel.getBoundingClientRect();
+      if (rect.width >= 240 && rect.height >= 200) return { left: rect.left, width: rect.width };
+    }
+    const left = sidebarRightEdge();
+    return { left, width: Math.max(280, window.innerWidth - left) };
+  }
+
+  function syncMissionsLayout(root) {
+    if (!root) root = document.querySelector('.resenha-missions');
+    if (!root) return;
+    const rs = document.documentElement;
+    if (root.hidden) {
+      rs.removeAttribute('data-resenha-missions');
+      rs.style.removeProperty('--resenha-missions-space');
+      return;
+    }
+    const area = missionArea();
+    const width = Math.max(260, Math.min(600, area.width - 48));
+    root.style.width = width + 'px';
+    root.style.left = Math.round(area.left + area.width / 2) + 'px';
+    const rect = root.getBoundingClientRect();
+    // A timeline comeca 64px abaixo do topo (espacador do cabecalho da sessao).
+    const space = Math.max(0, Math.round(rect.bottom + 10 - 65));
+    rs.setAttribute('data-resenha-missions', 'on');
+    rs.style.setProperty('--resenha-missions-space', space + 'px');
+  }
+
+  function observeMissionArea() {
+    const panel = document.querySelector('[data-slot="session-chat-panel"]');
+    if (!panel || panel === missionsObservedPanel) return;
+    if (!missionsResizeObserver) missionsResizeObserver = new ResizeObserver(() => syncMissionsLayout());
+    if (missionsObservedPanel) missionsResizeObserver.unobserve(missionsObservedPanel);
+    missionsObservedPanel = panel;
+    missionsResizeObserver.observe(panel);
+  }
+  window.addEventListener('resize', () => syncMissionsLayout());
+
   function mountMissions() {
     if (document.querySelector('.resenha-missions')) return;
     const root = document.createElement('section');
@@ -1795,13 +1860,13 @@
     if (!root) return;
     const todos = missions.todos;
     const total = todos.length;
-    if (!total) { root.hidden = true; return; }
+    if (!total) { root.hidden = true; syncMissionsLayout(root); return; }
     const completed = todos.filter(t => t.status === 'completed').length;
     const finished = todos.filter(t => t.status === 'completed' || t.status === 'cancelled').length;
     const allDone = finished >= total;
     const pct = Math.round((finished / total) * 100);
     const current = allDone ? null : bestMissionTodo(todos);
-    if (missions.hiddenForSig && missions.hiddenForSig === missions.sig) { root.hidden = true; return; }
+    if (missions.hiddenForSig && missions.hiddenForSig === missions.sig) { root.hidden = true; syncMissionsLayout(root); return; }
     root.hidden = false;
     root.dataset.state = allDone ? 'done' : 'active';
     if (allDone) {
@@ -1810,7 +1875,7 @@
       missions.hideTimer = setTimeout(() => {
         missions.hiddenForSig = sig;
         const el = document.querySelector('.resenha-missions');
-        if (el && missions.sig === sig) el.hidden = true;
+        if (el && missions.sig === sig) { el.hidden = true; syncMissionsLayout(el); }
       }, MISSIONS_DONE_HIDE_MS);
     } else {
       clearTimeout(missions.hideTimer);
@@ -1860,6 +1925,7 @@
       }
       list.append(frag);
     }
+    syncMissionsLayout(root);
   }
 
   async function refreshMissions() {
@@ -1867,11 +1933,12 @@
     if (document.visibilityState !== 'visible') return;
     const sessionId = currentSessionId();
     const root = document.querySelector('.resenha-missions');
+    observeMissionArea();
     if (!sessionId) {
       missions.sessionId = '';
       missions.todos = [];
       missions.sig = '';
-      if (root) root.hidden = true;
+      if (root) { root.hidden = true; syncMissionsLayout(root); }
       return;
     }
     if (missions.busy) return;
@@ -1891,6 +1958,8 @@
         if (missions.hiddenForSig && missions.hiddenForSig !== sig) missions.hiddenForSig = '';
         clearTimeout(missions.hideTimer);
         renderMissions(root);
+      } else {
+        syncMissionsLayout(root);
       }
     } catch {
       // silencioso: a sessão pode ter acabado de trocar ou o serviço reiniciado
@@ -2226,9 +2295,9 @@
   }
 
   // ---------------------------------------------------------------- Densidade da barra
-  // A barra e nowrap: nunca quebra para segunda linha. Em compositor estreito (ou com label
-  // temporario maior, como "Trocando…" e "Criando…"), a densidade compacta
-  // padding/fonte/esconde a marca antes de faltar espaco. Medida pela largura real da barra.
+  // Em skins classicas a densidade compacta padding/fonte em compositor estreito (ou com label
+  // temporario maior, como "Trocando…" e "Criando…"). Na Infinity os botoes mantem o tamanho
+  // normal e a barra quebra em linha quando falta espaco. Medida pela largura real da barra.
   const toolbarObservers = new WeakMap();
   // Sem marca na barra (so chip de rede + acoes), os limites desceram em relacao a 2.11.2;
   // o loop de overflow abaixo cobre qualquer estimativa otimista.
@@ -3355,19 +3424,23 @@
       bar.setAttribute('role', 'toolbar');
       bar.setAttribute('aria-label', 'Resenha Code');
       bar.innerHTML = `
-        <button type="button" class="resenha-net-pill" aria-expanded="false" aria-haspopup="true" title="Escolher método de troca de IP (WARP / Tor / VPN / comando)">
-          <span class="resenha-net-label">Rede</span><span class="resenha-net-state">...</span>
-        </button>
-        <span class="resenha-proxy" role="button" tabindex="0" aria-expanded="false" title="Estado da rede (WARP/Tor) — clique para trocar o método">…</span>
-        <button type="button" class="resenha-update-pill" hidden title="Baixar e instalar atualização automaticamente e reabrir o app">Atualizar</button>
-        <button type="button" class="resenha-rotate" title="Rotacionar o IP pelo método escolhido no botão Rede (na barra)">Rotacionar IP</button>
-        <button type="button" class="resenha-autowarp" aria-pressed="false" title="Auto-rotação: ao aparecer a mensagem de limite grátis no chat, troca o IP pelo método escolhido e envia a continuação">Auto-rotação</button>
-        <button type="button" class="resenha-system" title="Voltar à conexão normal do computador (sem WARP/Tor/VPN)">Internet normal</button>
-        <button type="button" class="resenha-jailbreak" title="Cria uma conversa nova com a skill jailbreak-creator-v12: entrevista curta com persona, apelido e nível de agressividade personalizados">Criar Jailbreak</button>
-        <button type="button" class="resenha-analyze" title="Analisar um arquivo (.exe, .dll, script, documento, pacote) sem executá-lo: estrutura, indicadores de risco e o que ele provavelmente faz">Analisar arquivo</button>
-        <button type="button" class="resenha-improve" title="Reescreve o prompt do compositor: usa o modelo conectado e cai para organização local se a IA falhar">+ Melhorar</button>
-        <button type="button" class="resenha-undo" hidden title="Restaurar o texto original">Desfazer</button>
-        <button type="button" class="resenha-jailbreak-lib" data-active="false" title="Biblioteca de jailbreaks do projeto e colar texto">Jailbreak</button>
+        <div class="resenha-tools-group" data-group="rede">
+          <button type="button" class="resenha-net-pill" aria-expanded="false" aria-haspopup="true" title="Escolher método de troca de IP (WARP / Tor / VPN / comando)">
+            <span class="resenha-net-label">Rede</span><span class="resenha-net-state">...</span>
+          </button>
+          <span class="resenha-proxy" role="button" tabindex="0" aria-expanded="false" title="Estado da rede (WARP/Tor) — clique para trocar o método">…</span>
+          <button type="button" class="resenha-rotate" title="Rotacionar o IP pelo método escolhido no botão Rede (na barra)">Rotacionar IP</button>
+          <button type="button" class="resenha-autowarp" aria-pressed="false" title="Auto-rotação: ao aparecer a mensagem de limite grátis no chat, troca o IP pelo método escolhido e envia a continuação">Auto-rotação</button>
+          <button type="button" class="resenha-system" title="Voltar à conexão normal do computador (sem WARP/Tor/VPN)">Internet normal</button>
+        </div>
+        <div class="resenha-tools-group" data-group="acoes">
+          <button type="button" class="resenha-update-pill" hidden title="Baixar e instalar atualização automaticamente e reabrir o app">Atualizar</button>
+          <button type="button" class="resenha-jailbreak" title="Cria uma conversa nova com a skill jailbreak-creator-v12: entrevista curta com persona, apelido e nível de agressividade personalizados">Criar Jailbreak</button>
+          <button type="button" class="resenha-improve" title="Reescreve o prompt do compositor: usa o modelo conectado e cai para organização local se a IA falhar">+ Melhorar</button>
+          <button type="button" class="resenha-analyze" title="Analisar um arquivo (.exe, .dll, script, documento, pacote) sem executá-lo: estrutura, indicadores de risco e o que ele provavelmente faz">Analisar arquivo</button>
+          <button type="button" class="resenha-undo" hidden title="Restaurar o texto original">Desfazer</button>
+          <button type="button" class="resenha-jailbreak-lib" data-active="false" title="Biblioteca de jailbreaks do projeto e colar texto">Biblioteca</button>
+        </div>
 `;
       composer.prepend(bar);
       observeToolbar(bar);

@@ -838,16 +838,24 @@
     return box;
   }
 
+  // Sem nome salvo, "Boas-vindas, Você" soa como erro de tradução; o cartão vira a
+  // saudação do próprio app. Com nome definido, mantém a saudação pessoal.
+  function greetingCopy(name) {
+    if (name === DEFAULT_NAME) return { kicker: 'Boas-vindas ao', name: 'Resenha Code', fallback: true };
+    return { kicker: 'Boas-vindas,', name, fallback: false };
+  }
+
   function buildGreeting(name) {
+    const copy = greetingCopy(name);
     const card = document.createElement('div');
-    card.className = 'gb-v6-sb-greeting';
+    card.className = 'gb-v6-sb-greeting' + (copy.fallback ? ' is-default' : '');
     card.setAttribute('role', 'button');
     card.setAttribute('tabindex', '0');
     card.innerHTML = [
       '<div class="gb-v6-sb-greeting-top">',
       '<span class="gb-v6-sb-avatar-wrap"><img class="gb-v6-sb-avatar" alt=""><span class="gb-v6-sb-avatar-dot"></span></span>',
       '<span class="gb-v6-sb-welcome-text">',
-      '<span class="gb-v6-sb-welcome-kicker">Boas-vindas,</span>',
+      '<span class="gb-v6-sb-welcome-kicker"></span>',
       '<span class="gb-v6-sb-welcome-name"></span>',
       '</span>',
       '<span class="gb-v6-sb-badge" aria-hidden="true">V2</span>',
@@ -856,7 +864,8 @@
     ].join('');
     const avatar = card.querySelector('.gb-v6-sb-avatar');
     if (avatar) avatar.src = avatarSrc(name);
-    card.querySelector('.gb-v6-sb-welcome-name').textContent = name;
+    card.querySelector('.gb-v6-sb-welcome-kicker').textContent = copy.kicker;
+    card.querySelector('.gb-v6-sb-welcome-name').textContent = copy.name;
     card.querySelector('.gb-v6-sb-last-login span').textContent = 'Último acesso · ' + formatLastLogin();
     return card;
   }
@@ -890,9 +899,13 @@
 
   function refreshGreeting() {
     const name = readName();
+    const copy = greetingCopy(name);
     for (const card of document.querySelectorAll('.gb-v6-sb-greeting')) {
+      card.classList.toggle('is-default', copy.fallback);
+      const kickerEl = card.querySelector('.gb-v6-sb-welcome-kicker');
+      if (kickerEl && kickerEl.textContent !== copy.kicker) kickerEl.textContent = copy.kicker;
       const nameEl = card.querySelector('.gb-v6-sb-welcome-name');
-      if (nameEl && nameEl.textContent !== name) nameEl.textContent = name;
+      if (nameEl && nameEl.textContent !== copy.name) nameEl.textContent = copy.name;
       const avatar = card.querySelector('.gb-v6-sb-avatar');
       const src = avatarSrc(name);
       if (avatar && avatar.getAttribute('src') !== src) avatar.src = src;
@@ -998,7 +1011,8 @@
     set('sounds', s.gbSounds !== false);
     set('xmas', s.gbXmas === true);
     const name = readName();
-    const profile = name + (avatarData.dataUrl ? ' · foto de perfil' : ' · avatar pixel');
+    const shownName = name === DEFAULT_NAME ? 'Resenha Code' : name;
+    const profile = shownName + (avatarData.dataUrl ? ' · foto de perfil' : ' · avatar pixel');
     document.querySelectorAll('[data-gb-ap-profile]').forEach(el => { el.textContent = profile; });
     document.querySelectorAll('input[data-gb-ap="profile-name"]').forEach(el => {
       const shown = name === DEFAULT_NAME ? '' : name;
