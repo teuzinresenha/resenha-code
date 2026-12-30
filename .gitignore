@@ -1,6 +1,9 @@
 # Dependências e builds locais
 node_modules/
 dist/
+.dev/
+.opencode/
+jailbreaks/
 *.exe
 *.exe.sha256
 *.log

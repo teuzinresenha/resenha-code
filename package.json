@@ -1,0 +1,17 @@
+{
+  "name": "resenha-code",
+  "version": "1.0.3",
+  "private": true,
+  "description": "Resenha Code — cliente desktop de agente de IA para Windows (overlay, runtime e instalador).",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "node tools/dev.cjs",
+    "dev:stage": "node tools/dev.cjs --stage-only",
+    "stop": "node tools/dev.cjs --stop",
+    "test": "node --test tests/",
+    "build:setup": "node tools/build-setup-resenha.cjs --out dist"
+  }
+}

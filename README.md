@@ -214,6 +214,48 @@ payload (segredos, dados pessoais e listas proibidas), compila o desinstalador e
 também é compilado no processo. Consulte `tools\sign-release.ps1` para assinar os executáveis quando
 houver um certificado.
 
+### Rodar o app em desenvolvimento
+
+`tools\dev.cjs` usa a instalação base (somente leitura) para montar uma cópia de trabalho em
+`.dev\install` com o mesmo overlay do instalador e abre o app com um perfil isolado em
+`.dev\sandbox` — a instalação base, o perfil real (`%APPDATA%\ai.resenha.desktop`) e o sidecar do
+Resenha aberto na máquina não são tocados.
+
+```powershell
+# Prepara .dev\install, sobe um sidecar próprio do sandbox e abre o app
+node tools\dev.cjs
+
+# Só reaplica o overlay em .dev\install (sem abrir o app)
+node tools\dev.cjs --stage-only
+
+# Abre com CDP para depurar o renderer (127.0.0.1:9333)
+node tools\dev.cjs --debug-port 9333
+
+# Encerra apenas o app e o sidecar do sandbox
+node tools\dev.cjs --stop
+```
+
+O sandbox usa `RESENHA_PROFILE_ROOT`, `RESENHA_CONFIG_ROOT` e `AUTOWARP_STATE_DIR` próprios; o
+sidecar do sandbox sobe em uma porta livre (3108 se estiver livre, senão 3118+). Opções extras:
+`--fresh` recria `.dev\install` e `.dev\sandbox`; `--real-profile` usa o perfil real;
+`--install <dir>` e `--stage <dir>` apontam outra instalação base e outro staging.
+
+### Testes
+
+Os testes usam o runner nativo do Node (`node --test`), sem dependências externas:
+
+```powershell
+npm test
+# ou
+node --test tests/
+```
+
+Cobrem o gateway local (`runtime/gateway.cjs`: filtro de modelos de chat, resolução de modelo e
+variante, validação de mensagens, HTTP com streaming e mapeamento de erros), a biblioteca de
+jailbreaks (`runtime/jailbreaks.cjs`: ativação repetida sem duplicar o boot, desativação com
+restauração do `AGENTS.md`, arquivos `.txt`) e a resolução do projeto ativo
+(`runtime/project.cjs`).
+
 ## Contribuir
 
 O Resenha Code está em fase de testes e **toda ajuda é muito bem-vinda** — código, design, testes,
