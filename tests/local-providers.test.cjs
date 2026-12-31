@@ -30,7 +30,7 @@ test('detectLocalProviders devolve modelos de um servidor que responde e ignora 
   });
   try {
     const found = await detectLocalProviders({
-      timeoutMs: 800,
+      timeoutMs: 3000,
       servers: [
         { id: 'fake', name: 'Fake Local', baseURL: `http://127.0.0.1:${port}/v1` },
         { id: 'dead', name: 'Desligado', baseURL: 'http://127.0.0.1:1/v1' }

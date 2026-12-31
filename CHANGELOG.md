@@ -1,6 +1,6 @@
 # Novidades do Resenha Code
 
-## Em desenvolvimento — provedores locais, checkpoints por tarefa e base do Linux
+## 1.0.5 — provedores locais, checkpoints por tarefa e base do Linux (dezembro de 2026)
 
 - **Provedores locais**: em **Configurações → Provedores**, **Procurar nesta máquina** consulta em paralelo as portas conhecidas em 127.0.0.1 (Ollama 11434, LM Studio 1234, llama.cpp 8080, vLLM 8000, Jan 1337, KoboldCpp 5001, text-generation-webui 5000), lê `/v1/models`, ignora quem não responde ou responde fora do formato OpenAI e permite salvar cada servidor com um clique como provedor customizado. A detecção é `runtime/local-providers.cjs`, só loopback, timeout por servidor, nenhum download nem processo iniciado.
 - **Checkpoints por tarefa**: `runtime/checkpoints.cjs` grava uma foto do worktree do projeto (rastreados + não rastreados, respeitando `.gitignore`) via índice temporário + `write-tree` + `commit-tree`, guardada em `refs/resenha/checkpoints/<id>` no próprio repositório — sem commit na branch e sem tocar no índice ou no worktree. O envio do compositor (clique em Enviar ou Enter) cria a foto antes de mandar (teto de 2,5 s para nunca travar o envio). O botão **Checkpoints** lista as últimas 50 fotos e restaura uma delas: os arquivos da foto voltam, os criados depois são removidos, e o estado atual é salvo antes como checkpoint "antes de restaurar".
