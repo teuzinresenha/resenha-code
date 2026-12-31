@@ -2135,7 +2135,7 @@
       const detail = micStatus && micStatus.binaryExists === false
         ? 'binário whisper-cli.exe ausente'
         : 'modelo do Whisper ausente em ' + ((micStatus?.modelDirs || [])[0] || 'runtime\\whisper\\models');
-      return toast('Ditado indisponível: ' + detail + '. Rode tools\\whisper-setup.js para instalar.', 14000);
+      return toast('Ditado indisponível: ' + detail + '. Toque no microfone novamente para baixar o motor de ditado.', 14000);
     }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });

@@ -42,12 +42,28 @@ function disabled() {
 }
 
 async function fetchLatest() {
-  const response = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, {
-    headers: { Accept: "application/vnd.github+json", "User-Agent": "Resenha-Code-Updater" },
-    signal: AbortSignal.timeout(20000)
-  });
-  if (!response.ok) throw new Error("GitHub respondeu HTTP " + response.status + " ao consultar releases.");
-  return response.json();
+  let lastError = null;
+  // Duas tentativas curtas: oscilacao de rede nao deve aparecer como falha para o usuario.
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      const response = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, {
+        headers: { Accept: "application/vnd.github+json", "User-Agent": "Resenha-Code-Updater" },
+        signal: AbortSignal.timeout(20000)
+      });
+      if (response.status === 404) throw new Error("Nenhum release publicado ainda em " + REPO + ".");
+      if (!response.ok) {
+        const error = new Error("GitHub respondeu HTTP " + response.status + " ao consultar releases.");
+        error.retryable = response.status >= 500 || response.status === 429;
+        throw error;
+      }
+      return await response.json();
+    } catch (error) {
+      lastError = error;
+      if (attempt === 2 || error?.retryable === false) break;
+      await new Promise(resolve => setTimeout(resolve, 900));
+    }
+  }
+  throw lastError || new Error("Falha ao consultar releases no GitHub.");
 }
 
 function findAsset(release, name) {
@@ -192,11 +208,13 @@ function downloadUpdate(info, emit) {
 
 function launchInstaller() {
   if (!downloaded?.file || !fs.existsSync(downloaded.file)) throw new Error("Baixe a atualização antes de instalar.");
-  const child = spawn(downloaded.file, ["/wait-pid=" + process.pid, "/silent"], {
+  // /no-warp evita qualquer elevacao: o WARP ja foi verificado na instalacao inicial.
+  const child = spawn(downloaded.file, ["/wait-pid=" + process.pid, "/silent", "/no-warp"], {
     detached: true,
     windowsHide: false,
     stdio: "ignore"
   });
+  child.on("error", () => {});
   child.unref();
   return child;
 }
@@ -307,7 +325,13 @@ async function autoUpdateAttempt() {
   if (!canInstall || autoInstalling) return false;
   autoInstalling = true;
   setAutoState({ phase: "installing", version: file.version, auto: true });
-  launchInstaller();
+  try {
+    launchInstaller();
+  } catch (error) {
+    autoInstalling = false;
+    setAutoState({ phase: "auto-error", message: error?.message || String(error), auto: true });
+    throw error;
+  }
   setTimeout(() => app.quit(), 1200);
   return true;
 }
@@ -333,10 +357,17 @@ async function startAutoInstall() {
       if (autoInstalling) return { ok: true, installing: true, version: file.version };
       setAutoState({ phase: "installing", version: file.version, auto: true });
       autoInstalling = true;
-      launchInstaller();
+      try {
+        launchInstaller();
+      } catch (error) {
+        autoInstalling = false;
+        setAutoState({ phase: "auto-error", message: error?.message || String(error), auto: true });
+        throw error;
+      }
       setTimeout(() => app.quit(), 1200);
       return { ok: true, installing: file.version };
     } catch (error) {
+      autoInstalling = false;
       setAutoState({ phase: "auto-error", message: error?.message || String(error), auto: true });
       throw error;
     }

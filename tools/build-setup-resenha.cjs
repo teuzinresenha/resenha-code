@@ -335,35 +335,35 @@ async function main() {
       if (proactive) log('removido do payload (regra AV proativa):', proactive, 'arquivo(s) de payloader/playbooks');
     }
 
-    // Skills vetadas no payload: packs que o Defender marca (playbooks de exploit/payload) e os
-    // maiores da biblioteca, que saem do instalador para deixar o setup leve. Vale mesmo que a
-    // instalacao de origem ainda os contenha.
-    const excludedSkills = new Set([
-      'pentest-tools', 'src-hunter', 'skills',
-      'thox-ui', 'diagram-design', 'taste-skill', 'stock-analysis', 'claude-api',
-      'thox-ui-rust', 'thox-ui-cpp', 'thox-ui-csharp'
-    ]);
+    // Biblioteca curada: so as skills listadas em tools/skills-keep.txt vao para o payload.
+    // Vale mesmo que a instalacao de origem traga a biblioteca completa (2.5k packs); o que
+    // nao esta na lista e removido do staging e do indice.
+    const keepFile = path.join(__dirname, 'skills-keep.txt');
+    if (!fs.existsSync(keepFile)) fail('arquivo ausente: ' + keepFile);
+    const keepIds = fs.readFileSync(keepFile, 'utf8').split(/\r?\n/).map(s => s.trim()).filter(s => s && !s.startsWith('#'));
+    if (keepIds.length !== 250) fail('skills-keep.txt deve ter 250 ids, veio com ' + keepIds.length);
+    const keepSet = new Set(keepIds);
     if (fs.existsSync(skillsStage)) {
-      const excluded = [];
-      for (const name of excludedSkills) {
+      let dropped = 0;
+      for (const name of fs.readdirSync(skillsStage)) {
+        if (keepSet.has(name)) continue;
         const dir = path.join(skillsStage, name);
-        if (!fs.existsSync(dir)) continue;
+        if (!fs.statSync(dir).isDirectory()) continue;
         fs.rmSync(dir, { recursive: true, force: true });
-        excluded.push(name);
+        dropped++;
       }
       const indexFile = path.join(stage, 'runtime', 'defaults', 'skills-index.json');
       if (fs.existsSync(indexFile)) {
         const index = JSON.parse(fs.readFileSync(indexFile, 'utf8'));
         if (Array.isArray(index.skills)) {
           const before = index.skills.length;
-          index.skills = index.skills.filter(s => !excludedSkills.has(s.id) && !excludedSkills.has(s.name));
-          if (index.skills.length !== before) {
-            fs.writeFileSync(indexFile, JSON.stringify(index));
-            log('indice de skills:', before, '->', index.skills.length);
-          }
+          index.skills = index.skills.filter(s => keepSet.has(s.id));
+          if (index.skills.length > 250) fail('indice de skills com ' + index.skills.length + ' entradas depois do corte');
+          fs.writeFileSync(indexFile, JSON.stringify(index));
+          log('indice de skills:', before, '->', index.skills.length);
         }
       }
-      if (excluded.length) log('removido do payload (skills vetadas):', excluded.join(', '));
+      if (dropped) log('removido do payload: ' + dropped + ' pasta(s) de skill fora da lista curada');
     }
 
     // ---------- 3. Higiene do payload ----------
@@ -421,6 +421,43 @@ async function main() {
     }
     if (personalHits.length) fail('dado pessoal no payload: ' + personalHits.slice(0, 5).join(' | '));
     log('payload higienizado');
+
+    // ---------- 3.0 Enxugamento do payload ----------
+    // Source maps nao servem a instalacao; locales fora de en/pt-pt saem (o Electron cai
+    // para en-US); os assets duplicados antigos do renderer nao sao referenciados (o
+    // index.html usa os -v3).
+    const appOutStage = path.join(stage, 'electron', 'resources', 'app', 'out');
+    const rendererStage = path.join(appOutStage, 'renderer');
+    let mapsRemoved = 0;
+    let mapBytes = 0;
+    for (const file of walk(appOutStage)) {
+      if (!/\.map$/i.test(file)) continue;
+      mapBytes += fs.statSync(file).size;
+      fs.rmSync(file, { force: true });
+      mapsRemoved++;
+    }
+    if (mapsRemoved) log('removido do payload:', mapsRemoved, 'source map(s) (' + mb(mapBytes) + ')');
+
+    const localesDir = path.join(stage, 'electron', 'locales');
+    const keepLocales = new Set(['en-US.pak', 'pt-BR.pak', 'pt-PT.pak']);
+    let localesRemoved = 0;
+    if (fs.existsSync(localesDir)) {
+      for (const name of fs.readdirSync(localesDir)) {
+        if (keepLocales.has(name)) continue;
+        try { fs.rmSync(path.join(localesDir, name), { recursive: true, force: true }); localesRemoved++; } catch {}
+      }
+      if (localesRemoved) log('removido do payload:', localesRemoved, 'locale(s) fora de en-US/pt-BR/pt-PT');
+    }
+
+    const dropRendererAssets = ['social-share.png', 'web-app-manifest-192x192.png', 'web-app-manifest-512x512.png', 'apple-touch-icon.png', 'favicon-96x96.png', 'favicon.svg', 'favicon.ico'];
+    let assetsRemoved = 0;
+    for (const name of dropRendererAssets) {
+      const target = path.join(rendererStage, name);
+      if (!fs.existsSync(target)) continue;
+      fs.rmSync(target, { force: true });
+      assetsRemoved++;
+    }
+    if (assetsRemoved) log('removido do payload:', assetsRemoved, 'asset(s) duplicado(s) do renderer');
 
     // ---------- 3.1 Compila o desinstalador que vai na raiz do payload ----------
     const uninstallerSource = path.join(__dirname, 'setup', 'ResenhaCodeUninstall.cs');

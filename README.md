@@ -74,7 +74,7 @@ com os dados vivendo na própria máquina. Nada aqui é oficial do OpenCode.
 ### Agente e produtividade
 
 - **Agente principal + subagentes**: `master` como persona padrão e 19 agentes especializados em planejamento, pesquisa, programação, design, roteiro, produção de vídeo, revisão e segurança.
-- **Biblioteca de skills**: milhares de instruções prontas (incluídas no instalador) com roteamento automático por tarefa e MCP local `resenha skill`.
+- **Biblioteca de skills**: 250 skills curadas (incluídas no instalador) — produto, design, vídeo, engenharia, documentos, pesquisa e o pacote SKW/Crack — com roteamento automático por tarefa e MCP local `resenha skill`. A lista que vai no build está em `tools/skills-keep.txt`.
 - **Skills inteligente**: descreva a tarefa no modal **Skills** ou em **Extensões → Habilidades** e a biblioteca pontua e ordena as skills mais relevantes (com score de relevância), usando o mesmo motor do roteador do MCP.
 - **Barra de Missões**: em tarefas de várias etapas o agente mantém a lista via `todowrite` (flag `experimental.todo` ligada no perfil); o overlay mostra no topo uma barra estilo Claude com progresso `X/Y`, preenchimento, etapa atual, lista expansível e some sozinha alguns segundos após concluir.
 - **Analisador de arquivos**: botão **Analisar arquivo** na barra do compositor abre um modal com área de arrastar/soltar e seletor nativo; a análise é estática e somente leitura (o arquivo nunca é executado). Mostra risco 0–100 com fatores, resumo em português do que o arquivo provavelmente faz (ex.: rede, persistência, injeção, keylogger, ransomware, desativação de proteções), indicadores, estrutura PE (seções/entropia, imports por DLL, exports, versão/manifesto, assinatura, overlay, TLS, .NET, packer), scripts/documentos/pacotes e strings relevantes. Os botões **Copiar relatório** e **Enviar para o chat** levam o relatório em Markdown para a área de transferência ou para o compositor sem apagar o rascunho. O agente também usa a ferramenta MCP `file_analyze` (`path`, `format`: `markdown` ou `json`).
@@ -84,6 +84,7 @@ com os dados vivendo na própria máquina. Nada aqui é oficial do OpenCode.
 - **Atalho direto**: `Ctrl + Alt + C` abre/fecha o painel de Contexto.
 - **Compositor com ações rápidas**: cada barra começa pelo botão **Rede** (método WARP, Tor, VPN ou comando próprio) e pelo chip de estado da rede (os dois abrem o painel ancorado no botão clicado), seguidos de `Rotacionar IP`, `Auto-rotação`, `Internet normal`, `Criar Jailbreak`, `Analisar arquivo`, `+ Melhorar` (reescreve o prompt), `Desfazer`, biblioteca de `Jailbreak`, biblioteca de prompts e microfone para ditado.
 - **Atualização automática**: ao abrir, o app consulta o último release estável no GitHub e, se houver versão nova, baixa o instalador em segundo plano e confere o SHA-256 sozinho. Quando o app fica ocioso (sem sessão gerando e sem uso de teclado/mouse por 1 minuto), instala em silêncio, fecha e reabre já na versão nova; o botão **Atualizar vX** na barra do compositor instala na hora. Conversas e configurações ficam intactas.
+- **Sobre e atualizações (estilo iOS)**: a pílula de versão (`v1.0.4`) na barra do compositor abre uma folha nos moldes dos Ajustes do iPhone com ícone, versão instalada, estado da atualização, barra de progresso, interruptor de download automático, **Verificar atualização agora**, link das notas no GitHub e o botão **Baixar e instalar vX** (consulta → download → SHA-256 → instalação silenciosa). Erros ficam visíveis na folha e podem ser repetidos sem fechar.
 - **Entrada de contexto**: botões de nova aba para Contexto, Revisão, Navegador, Terminal e abrir arquivo do projeto.
 - **Terminal e navegador integrados**, com endereço em português e visual combinando com o tema.
 
@@ -145,7 +146,7 @@ com os dados vivendo na própria máquina. Nada aqui é oficial do OpenCode.
 ```
 
 **Requisitos:** Windows 10/11 x64, conexão com a internet para os provedores de modelo e cerca de
-2 GB livres em disco (o instalador ocupa ~380 MB e usa espaço temporário para extrair os ~1,05 GB do
+2 GB livres em disco (o instalador ocupa ~354 MB e usa espaço temporário para extrair os ~879 MB do
 payload). O ditado por voz baixa o motor próprio na primeira vez que o microfone é usado e o
 Cloudflare WARP é opcional e pode ser instalado pelo próprio setup.
 
@@ -182,8 +183,8 @@ resenha-code/
 ```
 
 **O que fica fora do Git e vai apenas no instalador:** binários do Electron/Node, o cliente CLI
-compilado do OpenCode, a biblioteca de skills de terceiros (sem os packs marcados pelo antivírus e
-sem os mais pesados) e dependências de `node_modules`. O motor do Whisper (~559 MB) e o modelo do
+compilado do OpenCode, a biblioteca de 250 skills curadas (`tools/skills-keep.txt`) e dependências
+de `node_modules`. O motor do Whisper (~559 MB) e o modelo do
 ditado não vão nem no Git nem no instalador: o app baixa sob demanda no primeiro uso do microfone.
 Isso mantém o repositório leve e legível; o release `ResenhaCode-Setup.exe` já entrega o app pronto.
 

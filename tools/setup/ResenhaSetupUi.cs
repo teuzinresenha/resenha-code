@@ -1,6 +1,7 @@
-// Interface do instalador do Resenha Code: janela sem borda com tema escuro do app, selo de status,
-// barra de progresso desenhada e botoes arredondados. Compilado junto de ResenhaCodeSetup.cs
-// (csc.exe do .NET Framework 4.x, C# 5). Nao depende de recursos externos.
+// Interface do instalador do Resenha Code — visual inspirado no iOS (Ajustes do iPhone):
+// fundo claro agrupado, cartões brancos arredondados, azul de sistema, tipografia Segoe UI
+// e barra de progresso fina. Compilado junto de ResenhaCodeSetup.cs pelo csc.exe do
+// .NET Framework 4.x (C# 5). Sem dependências externas.
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -11,19 +12,24 @@ using System.Windows.Forms;
 
 namespace ResenhaSetup
 {
-    // Paleta e primitivas de desenho compartilhadas pela janela do instalador.
+    // Paleta e primitivas de desenho compartilhadas pela janela do instalador (iOS light).
     internal static class Ui
     {
-        public static readonly Color Bg = Color.FromArgb(10, 12, 16);
-        public static readonly Color Panel = Color.FromArgb(16, 20, 27);
-        public static readonly Color PanelBorder = Color.FromArgb(30, 40, 54);
-        public static readonly Color Text = Color.FromArgb(238, 242, 247);
-        public static readonly Color Muted = Color.FromArgb(147, 161, 179);
-        public static readonly Color Accent = Color.FromArgb(10, 132, 255);
-        public static readonly Color AccentHover = Color.FromArgb(52, 154, 255);
-        public static readonly Color AccentDown = Color.FromArgb(10, 108, 216);
-        public static readonly Color Success = Color.FromArgb(126, 198, 153);
-        public static readonly Color Danger = Color.FromArgb(224, 108, 117);
+        public static readonly Color Bg = Color.FromArgb(242, 242, 247);
+        public static readonly Color Card = Color.FromArgb(255, 255, 255);
+        public static readonly Color Border = Color.FromArgb(209, 209, 214);
+        public static readonly Color Separator = Color.FromArgb(229, 229, 234);
+        public static readonly Color Text = Color.FromArgb(0, 0, 0);
+        public static readonly Color Muted = Color.FromArgb(99, 99, 102);
+        public static readonly Color Faint = Color.FromArgb(174, 174, 178);
+        public static readonly Color Blue = Color.FromArgb(0, 122, 255);
+        public static readonly Color BlueHover = Color.FromArgb(26, 140, 255);
+        public static readonly Color BlueDown = Color.FromArgb(0, 98, 204);
+        public static readonly Color BlueSoft = Color.FromArgb(230, 242, 255);
+        public static readonly Color Green = Color.FromArgb(52, 199, 89);
+        public static readonly Color Red = Color.FromArgb(255, 59, 48);
+        public static readonly Color Orange = Color.FromArgb(255, 149, 0);
+        public static readonly Color Track = Color.FromArgb(229, 229, 234);
 
         public static GraphicsPath RoundRect(RectangleF r, float radius)
         {
@@ -61,17 +67,26 @@ namespace ResenhaSetup
                 g.DrawPath(pen, path);
             }
         }
+
+        public static void DrawCard(Graphics g, RectangleF r, float radius)
+        {
+            FillRound(g, r, radius, Card);
+            StrokeRound(g, new RectangleF(r.X, r.Y, r.Width, r.Height), radius, Color.FromArgb(10, 0, 0, 0), 1f);
+        }
     }
 
-    // Botao chapado com cantos arredondados, desenhado a mao para manter a paleta escura.
+    // Botão com cantos arredondados, chapado e com estados hover/down/disabled.
     internal sealed class FlatButton : Button
     {
-        public Color FillColor = Color.FromArgb(22, 27, 36);
-        public Color HoverColor = Color.FromArgb(32, 40, 54);
-        public Color DownColor = Color.FromArgb(18, 22, 30);
-        public Color DisabledColor = Color.FromArgb(18, 22, 30);
-        public Color BorderColor = Color.FromArgb(30, 40, 54);
-        public int Radius = 8;
+        public Color FillColor = Color.White;
+        public Color HoverColor = Color.FromArgb(245, 245, 247);
+        public Color DownColor = Color.FromArgb(232, 232, 237);
+        public Color DisabledColor = Color.FromArgb(236, 236, 240);
+        public Color BorderColor = Color.FromArgb(0, 0, 0, 0);
+        public Color TextColor = Ui.Blue;
+        public Color DisabledTextColor = Ui.Faint;
+        public bool SoftPress = false;
+        public int Radius = 16;
 
         private bool hover;
         private bool down;
@@ -97,24 +112,31 @@ namespace ResenhaSetup
         {
             Graphics g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+
             RectangleF rect = new RectangleF(0.5f, 0.5f, Width - 1f, Height - 1f);
+            if (SoftPress && down && Enabled)
+            {
+                float inset = 1.5f;
+                rect = new RectangleF(rect.X + inset, rect.Y + inset, rect.Width - inset * 2f, rect.Height - inset * 2f);
+            }
 
             Color fill;
             Color fore;
             if (!Enabled)
             {
                 fill = DisabledColor;
-                fore = Ui.Muted;
+                fore = DisabledTextColor;
             }
             else
             {
                 fill = down ? DownColor : (hover ? HoverColor : FillColor);
-                fore = ForeColor;
+                fore = TextColor;
             }
 
-            Ui.FillRound(g, rect, Radius, fill);
+            if (fill.A > 0) Ui.FillRound(g, rect, Radius, fill);
             if (BorderColor.A != 0) Ui.StrokeRound(g, rect, Radius, BorderColor, 1f);
-            if (Focused && ShowFocusCues) Ui.StrokeRound(g, rect, Radius, Ui.Accent, 1.5f);
+            if (Focused && ShowFocusCues) Ui.StrokeRound(g, rect, Radius, Ui.Blue, 2f);
 
             TextFormatFlags flags = TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter
                 | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding;
@@ -122,7 +144,7 @@ namespace ResenhaSetup
         }
     }
 
-    // Barra de progresso fina com preenchimento em gradiente e modo indeterminado animado.
+    // Barra de progresso fina, azul de sistema, com modo indeterminado deslizante.
     internal sealed class SlimBar : Control
     {
         private int value;
@@ -174,21 +196,21 @@ namespace ResenhaSetup
             g.SmoothingMode = SmoothingMode.AntiAlias;
             if (Width <= 0 || Height <= 0) return;
 
-            float h = Math.Max(6f, Height * 0.5f);
+            float h = Math.Max(6f, Height * 0.75f);
             RectangleF track = new RectangleF(0f, (Height - h) / 2f, Width, h);
             float radius = h / 2f;
-            Ui.FillRound(g, track, radius, Color.FromArgb(26, 34, 46));
+            Ui.FillRound(g, track, radius, Ui.Track);
             if (!indeterminate && value <= 0) return;
 
             using (GraphicsPath clip = Ui.RoundRect(track, radius))
             using (LinearGradientBrush brush = new LinearGradientBrush(
                 new RectangleF(0f, track.Y, Width, track.Height),
-                Color.FromArgb(10, 132, 255), Color.FromArgb(159, 198, 232), 0f))
+                Ui.Blue, Color.FromArgb(90, 200, 250), 0f))
             {
                 g.SetClip(clip, CombineMode.Intersect);
                 if (indeterminate)
                 {
-                    float seg = Math.Max(Width * 0.22f, 44f);
+                    float seg = Math.Max(Width * 0.30f, 48f);
                     float travel = Width + seg;
                     float x = -seg + ((phase % 1f) * travel);
                     g.FillRectangle(brush, x, track.Y, seg, track.Height);
@@ -204,7 +226,7 @@ namespace ResenhaSetup
         }
     }
 
-    // Selo circular de estado: 0 = trabalhando (arco girando), 1 = concluido, 2 = falha.
+    // Selo de estado: 0 = trabalhando (anel girando), 1 = concluído (verde), 2 = falha (vermelho).
     internal sealed class StatusBadge : Control
     {
         private int state;
@@ -235,30 +257,24 @@ namespace ResenhaSetup
             float w = Width, h = Height;
             if (w <= 2f || h <= 2f) return;
 
-            Color color = state == 1 ? Ui.Success : (state == 2 ? Ui.Danger : Ui.Accent);
-            using (SolidBrush halo = new SolidBrush(Color.FromArgb(26, color)))
-            {
-                g.FillEllipse(halo, 0.5f, 0.5f, w - 1f, h - 1f);
-            }
-
             if (state == 0)
             {
-                float stroke = Math.Max(2f, w * 0.075f);
-                float d = w * 0.56f;
+                float stroke = Math.Max(2.5f, w * 0.095f);
+                float d = w * 0.82f;
                 RectangleF ring = new RectangleF((w - d) / 2f, (h - d) / 2f, d, d);
-                using (Pen track = new Pen(Color.FromArgb(44, 56, 74), stroke)) g.DrawEllipse(track, ring);
-                using (Pen arc = new Pen(color, stroke))
+                using (Pen track = new Pen(Ui.Track, stroke)) g.DrawEllipse(track, ring);
+                using (Pen arc = new Pen(Ui.Blue, stroke))
                 {
                     arc.StartCap = LineCap.Round;
                     arc.EndCap = LineCap.Round;
-                    g.DrawArc(arc, ring, spin, 110f);
+                    g.DrawArc(arc, ring, spin, 115f);
                 }
                 return;
             }
 
-            float dd = w * 0.66f;
-            using (SolidBrush disc = new SolidBrush(color)) g.FillEllipse(disc, (w - dd) / 2f, (h - dd) / 2f, dd, dd);
-            using (Pen mark = new Pen(Ui.Bg, Math.Max(2f, w * 0.068f)))
+            Color color = state == 1 ? Ui.Green : Ui.Red;
+            using (SolidBrush disc = new SolidBrush(color)) g.FillEllipse(disc, 1f, 1f, w - 2f, h - 2f);
+            using (Pen mark = new Pen(Color.White, Math.Max(2.2f, w * 0.085f)))
             {
                 mark.StartCap = LineCap.Round;
                 mark.EndCap = LineCap.Round;
@@ -267,22 +283,22 @@ namespace ResenhaSetup
                 {
                     PointF[] pts = new PointF[]
                     {
-                        new PointF(cx - w * 0.14f, cy + h * 0.01f),
-                        new PointF(cx - w * 0.035f, cy + h * 0.11f),
-                        new PointF(cx + w * 0.145f, cy - h * 0.10f)
+                        new PointF(cx - w * 0.17f, cy + h * 0.01f),
+                        new PointF(cx - w * 0.04f, cy + h * 0.14f),
+                        new PointF(cx + w * 0.18f, cy - h * 0.12f)
                     };
                     g.DrawLines(mark, pts);
                 }
                 else
                 {
-                    g.DrawLine(mark, cx - w * 0.10f, cy - h * 0.10f, cx + w * 0.10f, cy + h * 0.10f);
-                    g.DrawLine(mark, cx + w * 0.10f, cy - h * 0.10f, cx - w * 0.10f, cy + h * 0.10f);
+                    g.DrawLine(mark, cx - w * 0.13f, cy - h * 0.13f, cx + w * 0.13f, cy + h * 0.13f);
+                    g.DrawLine(mark, cx + w * 0.13f, cy - h * 0.13f, cx - w * 0.13f, cy + h * 0.13f);
                 }
             }
         }
     }
 
-    // Janela do instalador: arrasta pelo fundo, fecha pelo X ou pelo botao, anima enquanto extrai.
+    // Janela do instalador: tema claro do iOS, arrasta pelo fundo, instala ao abrir.
     internal sealed class SetupForm : Form
     {
         [DllImport("user32.dll")]
@@ -318,98 +334,104 @@ namespace ResenhaSetup
             this.options = options;
             using (Graphics screen = Graphics.FromHwnd(IntPtr.Zero)) scale = screen.DpiX / 96f;
 
-            Text = "Resenha Code Setup";
+            Text = "Instalador do Resenha Code";
             Font = new Font("Segoe UI", 9F, FontStyle.Regular, GraphicsUnit.Point);
             FormBorderStyle = FormBorderStyle.None;
             MaximizeBox = false;
             MinimizeBox = false;
             StartPosition = FormStartPosition.CenterScreen;
             AutoScaleMode = AutoScaleMode.None;
-            ClientSize = new Size(S(640), S(400));
+            ClientSize = new Size(S(520), S(620));
             BackColor = Ui.Bg;
             ForeColor = Ui.Text;
             KeyPreview = true;
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
 
-            using (GraphicsPath region = Ui.RoundRect(new RectangleF(0f, 0f, ClientSize.Width, ClientSize.Height), S(14)))
+            using (GraphicsPath region = Ui.RoundRect(new RectangleF(0f, 0f, ClientSize.Width, ClientSize.Height), S(28)))
             {
                 Region = new Region(region);
             }
 
             titleLabel = new Label();
             titleLabel.Text = "Resenha Code";
-            titleLabel.Font = new Font("Segoe UI", 19F, FontStyle.Bold, GraphicsUnit.Point);
+            titleLabel.Font = new Font("Segoe UI", 22F, FontStyle.Bold, GraphicsUnit.Point);
             titleLabel.ForeColor = Ui.Text;
             titleLabel.BackColor = Color.Transparent;
-            titleLabel.AutoSize = true;
-            titleLabel.Location = new Point(S(82), S(22));
+            titleLabel.AutoSize = false;
+            titleLabel.TextAlign = ContentAlignment.MiddleCenter;
+            titleLabel.Location = new Point(0, S(140));
+            titleLabel.Size = new Size(S(520), S(38));
             Controls.Add(titleLabel);
 
             subLabel = new Label();
-            subLabel.Text = "Instalador · OpenCode modificado + Auto WARP, visão em tempo real e ditado local";
-            subLabel.Font = new Font("Segoe UI", 9F, FontStyle.Regular, GraphicsUnit.Point);
+            subLabel.Text = "Instalador para Windows";
+            subLabel.Font = new Font("Segoe UI", 11F, FontStyle.Regular, GraphicsUnit.Point);
             subLabel.ForeColor = Ui.Muted;
             subLabel.BackColor = Color.Transparent;
             subLabel.AutoSize = false;
-            subLabel.Location = new Point(S(84), S(62));
+            subLabel.TextAlign = ContentAlignment.MiddleCenter;
+            subLabel.Location = new Point(0, S(180));
             subLabel.Size = new Size(S(520), S(20));
             Controls.Add(subLabel);
 
             badge = new StatusBadge();
-            badge.Location = new Point(S(44), S(188));
-            badge.Size = new Size(S(40), S(40));
+            badge.Location = new Point(S(42), S(354));
+            badge.Size = new Size(S(30), S(30));
             Controls.Add(badge);
 
             statusLabel = new Label();
-            statusLabel.Text = "Preparando instalação...";
-            statusLabel.Font = new Font("Segoe UI", 11F, FontStyle.Bold, GraphicsUnit.Point);
+            statusLabel.Text = "Preparando a instalação…";
+            statusLabel.Font = new Font("Segoe UI", 12F, FontStyle.Bold, GraphicsUnit.Point);
             statusLabel.ForeColor = Ui.Text;
             statusLabel.BackColor = Color.Transparent;
             statusLabel.AutoEllipsis = true;
             statusLabel.AutoSize = false;
-            statusLabel.Location = new Point(S(96), S(190));
-            statusLabel.Size = new Size(S(430), S(26));
+            statusLabel.Location = new Point(S(82), S(355));
+            statusLabel.Size = new Size(S(300), S(28));
             Controls.Add(statusLabel);
 
             percentLabel = new Label();
             percentLabel.Text = "0%";
-            percentLabel.Font = new Font("Segoe UI", 11F, FontStyle.Bold, GraphicsUnit.Point);
+            percentLabel.Font = new Font("Segoe UI", 12F, FontStyle.Bold, GraphicsUnit.Point);
             percentLabel.ForeColor = Ui.Muted;
             percentLabel.BackColor = Color.Transparent;
             percentLabel.TextAlign = ContentAlignment.MiddleRight;
             percentLabel.AutoSize = false;
-            percentLabel.Location = new Point(S(532), S(190));
-            percentLabel.Size = new Size(S(64), S(26));
+            percentLabel.Location = new Point(S(386), S(355));
+            percentLabel.Size = new Size(S(92), S(28));
             Controls.Add(percentLabel);
 
             bar = new SlimBar();
-            bar.Location = new Point(S(44), S(240));
-            bar.Size = new Size(S(552), S(16));
+            bar.Location = new Point(S(42), S(398));
+            bar.Size = new Size(S(436), S(14));
             Controls.Add(bar);
 
             notesLabel = new Label();
             notesLabel.Text = "";
-            notesLabel.Font = new Font("Segoe UI", 8.5F, FontStyle.Regular, GraphicsUnit.Point);
+            notesLabel.Font = new Font("Segoe UI", 9.5F, FontStyle.Regular, GraphicsUnit.Point);
             notesLabel.ForeColor = Ui.Muted;
             notesLabel.BackColor = Color.Transparent;
             notesLabel.AutoEllipsis = true;
             notesLabel.AutoSize = false;
-            notesLabel.Location = new Point(S(30), S(288));
-            notesLabel.Size = new Size(S(580), S(40));
+            notesLabel.Location = new Point(S(42), S(420));
+            notesLabel.Size = new Size(S(436), S(34));
             Controls.Add(notesLabel);
 
             openButton = new FlatButton();
-            openButton.Text = "Abrir Resenha Code";
-            openButton.Font = new Font("Segoe UI", 9.5F, FontStyle.Bold, GraphicsUnit.Point);
+            openButton.Text = "Abrir o Resenha Code";
+            openButton.Font = new Font("Segoe UI", 12F, FontStyle.Bold, GraphicsUnit.Point);
             openButton.ForeColor = Color.White;
-            openButton.FillColor = Ui.Accent;
-            openButton.HoverColor = Ui.AccentHover;
-            openButton.DownColor = Ui.AccentDown;
-            openButton.DisabledColor = Color.FromArgb(24, 44, 68);
+            openButton.TextColor = Color.White;
+            openButton.FillColor = Ui.Blue;
+            openButton.HoverColor = Ui.BlueHover;
+            openButton.DownColor = Ui.BlueDown;
+            openButton.DisabledColor = Color.FromArgb(160, 200, 245);
+            openButton.DisabledTextColor = Color.White;
             openButton.BorderColor = Color.FromArgb(0, 0, 0, 0);
-            openButton.Radius = S(9);
-            openButton.Location = new Point(S(332), S(344));
-            openButton.Size = new Size(S(176), S(38));
+            openButton.SoftPress = true;
+            openButton.Radius = S(16);
+            openButton.Location = new Point(S(24), S(494));
+            openButton.Size = new Size(S(472), S(52));
             openButton.Visible = false;
             openButton.Enabled = false;
             openButton.Click += delegate
@@ -420,7 +442,7 @@ namespace ResenhaSetup
                 }
                 catch (Exception ex)
                 {
-                    MessageBox.Show(this, "Não foi possível abrir o Resenha Code: " + ex.Message, "Resenha Code Setup", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    MessageBox.Show(this, "Não foi possível abrir o Resenha Code: " + ex.Message, "Resenha Code", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 }
                 Close();
             };
@@ -428,32 +450,36 @@ namespace ResenhaSetup
 
             closeButton = new FlatButton();
             closeButton.Text = "Fechar";
-            closeButton.Font = new Font("Segoe UI", 9.5F, FontStyle.Regular, GraphicsUnit.Point);
-            closeButton.ForeColor = Ui.Text;
-            closeButton.FillColor = Color.FromArgb(22, 27, 36);
-            closeButton.HoverColor = Color.FromArgb(32, 40, 54);
-            closeButton.DownColor = Color.FromArgb(18, 22, 30);
-            closeButton.DisabledColor = Color.FromArgb(16, 20, 27);
-            closeButton.BorderColor = Ui.PanelBorder;
-            closeButton.Radius = S(9);
-            closeButton.Location = new Point(S(520), S(344));
-            closeButton.Size = new Size(S(96), S(38));
+            closeButton.Font = new Font("Segoe UI", 11.5F, FontStyle.Regular, GraphicsUnit.Point);
+            closeButton.ForeColor = Ui.Blue;
+            closeButton.TextColor = Ui.Blue;
+            closeButton.DisabledTextColor = Ui.Faint;
+            closeButton.FillColor = Color.FromArgb(0, 0, 0, 0);
+            closeButton.HoverColor = Color.FromArgb(18, 0, 122, 255);
+            closeButton.DownColor = Color.FromArgb(34, 0, 122, 255);
+            closeButton.DisabledColor = Color.FromArgb(0, 0, 0, 0);
+            closeButton.BorderColor = Color.FromArgb(0, 0, 0, 0);
+            closeButton.Radius = S(14);
+            closeButton.Location = new Point(S(24), S(556));
+            closeButton.Size = new Size(S(472), S(44));
             closeButton.Enabled = false;
             closeButton.Click += delegate { Close(); };
             Controls.Add(closeButton);
 
             closeX = new FlatButton();
             closeX.Text = "×";
-            closeX.Font = new Font("Segoe UI", 14F, FontStyle.Regular, GraphicsUnit.Point);
+            closeX.Font = new Font("Segoe UI", 13F, FontStyle.Regular, GraphicsUnit.Point);
             closeX.ForeColor = Ui.Muted;
-            closeX.FillColor = Color.FromArgb(0, 0, 0, 0);
-            closeX.HoverColor = Color.FromArgb(27, 34, 48);
-            closeX.DownColor = Color.FromArgb(18, 22, 30);
-            closeX.DisabledColor = Color.FromArgb(0, 0, 0, 0);
+            closeX.TextColor = Ui.Muted;
+            closeX.DisabledTextColor = Ui.Faint;
+            closeX.FillColor = Color.FromArgb(226, 226, 231);
+            closeX.HoverColor = Color.FromArgb(214, 214, 220);
+            closeX.DownColor = Color.FromArgb(200, 200, 206);
+            closeX.DisabledColor = Color.FromArgb(226, 226, 231);
             closeX.BorderColor = Color.FromArgb(0, 0, 0, 0);
-            closeX.Radius = S(15);
-            closeX.Location = new Point(S(586), S(20));
-            closeX.Size = new Size(S(30), S(30));
+            closeX.Radius = S(16);
+            closeX.Location = new Point(S(470), S(18));
+            closeX.Size = new Size(S(32), S(32));
             closeX.Click += delegate { Close(); };
             Controls.Add(closeX);
 
@@ -500,7 +526,7 @@ namespace ResenhaSetup
                 {
                     if (exeIcon != null)
                     {
-                        using (Bitmap raw = exeIcon.ToBitmap()) iconBitmap = new Bitmap(raw, new Size(S(42), S(42)));
+                        using (Bitmap raw = exeIcon.ToBitmap()) iconBitmap = new Bitmap(raw, new Size(S(88), S(88)));
                     }
                 }
             }
@@ -559,7 +585,7 @@ namespace ResenhaSetup
                 bar.Indeterminate = false;
                 bar.Value = percent;
                 percentLabel.Text = percent + "%";
-                percentLabel.ForeColor = Ui.Text;
+                percentLabel.ForeColor = Ui.Blue;
             }
             if (text == null) return;
             bool isNote = percent < 0 && (text.StartsWith("WARP:", StringComparison.Ordinal)
@@ -568,7 +594,7 @@ namespace ResenhaSetup
             if (isNote)
             {
                 notes.Add(text);
-                notesLabel.Text = string.Join("   ·   ", notes.ToArray());
+                notesLabel.Text = string.Join("  ·  ", notes.ToArray());
                 return;
             }
             statusLabel.Text = text;
@@ -586,9 +612,10 @@ namespace ResenhaSetup
                 bar.Indeterminate = false;
                 bar.Value = 100;
                 percentLabel.Text = "100%";
-                percentLabel.ForeColor = Ui.Success;
+                percentLabel.ForeColor = Ui.Green;
                 statusLabel.Text = "Instalado com sucesso";
-                if (notes.Count > 0) notesLabel.Text = string.Join("   ·   ", notes.ToArray());
+                if (notes.Count > 0) notesLabel.Text = string.Join("  ·  ", notes.ToArray());
+                else notesLabel.Text = "O Resenha Code já pode ser aberto.";
                 if (!options.NoLaunch)
                 {
                     openButton.Visible = true;
@@ -602,11 +629,11 @@ namespace ResenhaSetup
                 badge.State = 2;
                 bar.Indeterminate = false;
                 percentLabel.Text = "";
-                percentLabel.ForeColor = Ui.Danger;
+                percentLabel.ForeColor = Ui.Red;
                 statusLabel.Text = "A instalação falhou";
                 notesLabel.Text = errorMessage;
-                notesLabel.ForeColor = Ui.Danger;
-                MessageBox.Show(this, "A instalação falhou:\n\n" + errorMessage, "Resenha Code Setup", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                notesLabel.ForeColor = Ui.Red;
+                MessageBox.Show(this, "A instalação falhou:\n\n" + errorMessage, "Resenha Code", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
@@ -617,52 +644,54 @@ namespace ResenhaSetup
             g.SmoothingMode = SmoothingMode.AntiAlias;
 
             // Borda da janela sem moldura.
-            Ui.StrokeRound(g, new RectangleF(0.5f, 0.5f, Width - 1f, Height - 1f), S(14), Ui.PanelBorder, 1f);
+            Ui.StrokeRound(g, new RectangleF(0.5f, 0.5f, Width - 1f, Height - 1f), S(28), Ui.Border, 1f);
 
-            // Icone do executavel no canto superior esquerdo.
+            // Ícone do executável em quadrado arredondado.
             if (iconBitmap != null)
             {
                 g.InterpolationMode = InterpolationMode.HighQualityBicubic;
                 g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-                g.DrawImage(iconBitmap, new Rectangle(S(28), S(24), S(42), S(42)));
+                RectangleF iconRect = new RectangleF(S(216), S(40), S(88), S(88));
+                using (GraphicsPath clip = Ui.RoundRect(iconRect, S(21)))
+                {
+                    g.SetClip(clip, CombineMode.Intersect);
+                    g.DrawImage(iconBitmap, iconRect);
+                    g.ResetClip();
+                }
+                Ui.StrokeRound(g, iconRect, S(21), Color.FromArgb(18, 0, 0, 0), 1f);
             }
 
-            // Pilula de versao ao lado do titulo.
-            string version = "v" + Program.Version;
-            using (Font pillFont = new Font("Segoe UI", 8.5F, FontStyle.Bold, GraphicsUnit.Point))
+            // Pílula de versão sob o subtítulo.
+            string version = "Versão " + Program.Version;
+            using (Font pillFont = new Font("Segoe UI", 10F, FontStyle.Bold, GraphicsUnit.Point))
             {
-                Size pillText = TextRenderer.MeasureText(g, version, pillFont, new Size(S(220), S(40)), TextFormatFlags.NoPadding | TextFormatFlags.SingleLine);
-                float px = titleLabel.Right + S(12);
-                float py = titleLabel.Top + (titleLabel.Height - (pillText.Height + S(8))) / 2f;
-                RectangleF pill = new RectangleF(px, py, pillText.Width + S(16), pillText.Height + S(8));
+                Size pillText = TextRenderer.MeasureText(g, version, pillFont, new Size(S(240), S(40)), TextFormatFlags.NoPadding | TextFormatFlags.SingleLine);
+                float pw = pillText.Width + S(28);
+                float ph = pillText.Height + S(10);
+                RectangleF pill = new RectangleF((Width - pw) / 2f, S(204), pw, ph);
                 float radius = pill.Height / 2f;
-                Ui.FillRound(g, pill, radius, Color.FromArgb(20, 44, 76));
-                Ui.StrokeRound(g, pill, radius, Color.FromArgb(32, 74, 122), 1f);
-                TextRenderer.DrawText(g, version, pillFont, Rectangle.Round(pill), Color.FromArgb(132, 190, 255),
+                Ui.FillRound(g, pill, radius, Ui.BlueSoft);
+                TextRenderer.DrawText(g, version, pillFont, Rectangle.Round(pill), Ui.Blue,
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine);
             }
 
-            // Separador do cabecalho.
-            using (Pen sep = new Pen(Ui.PanelBorder, 1f))
+            // Cartão de destino.
+            RectangleF destCard = new RectangleF(S(24), S(252), S(472), S(76));
+            Ui.DrawCard(g, destCard, S(16));
+            using (Font caption = new Font("Segoe UI", 8.5F, FontStyle.Bold, GraphicsUnit.Point))
             {
-                g.DrawLine(sep, S(28), S(102), Width - S(28), S(102));
+                TextRenderer.DrawText(g, "DESTINO DA INSTALAÇÃO", caption, new Point(S(42), S(264)), Ui.Muted, TextFormatFlags.NoPadding | TextFormatFlags.SingleLine);
             }
-
-            // Destino da instalacao.
-            using (Font caption = new Font("Segoe UI", 7.5F, FontStyle.Bold, GraphicsUnit.Point))
+            using (Font destFont = new Font("Segoe UI", 10.5F, FontStyle.Regular, GraphicsUnit.Point))
             {
-                TextRenderer.DrawText(g, "DESTINO", caption, new Point(S(30), S(116)), Ui.Muted, TextFormatFlags.NoPadding | TextFormatFlags.SingleLine);
-            }
-            using (Font destFont = new Font("Segoe UI", 9.5F, FontStyle.Regular, GraphicsUnit.Point))
-            {
-                TextRenderer.DrawText(g, options.InstallDir, destFont, new Rectangle(S(30), S(134), S(580), S(22)), Ui.Text,
+                Rectangle destRect = new Rectangle(S(42), S(284), S(436), S(26));
+                TextRenderer.DrawText(g, options.InstallDir, destFont, destRect, Ui.Text,
                     TextFormatFlags.EndEllipsis | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine);
             }
 
-            // Cartao do progresso.
-            RectangleF card = new RectangleF(S(24), S(168), S(592), S(104));
-            Ui.FillRound(g, card, S(14), Ui.Panel);
-            Ui.StrokeRound(g, card, S(14), Ui.PanelBorder, 1f);
+            // Cartão de progresso.
+            RectangleF card = new RectangleF(S(24), S(340), S(472), S(120));
+            Ui.DrawCard(g, card, S(16));
         }
     }
 }

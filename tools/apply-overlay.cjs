@@ -16,6 +16,8 @@ const REQUIRED = [
   'electron/resources/app/out/main/resenha-updates.js',
   'electron/resources/app/out/preload/index.cjs',
   'electron/resources/app/out/renderer/index.html',
+  'electron/resources/app/out/renderer/resenha-about.js',
+  'electron/resources/app/out/renderer/resenha-about.css',
   'runtime/resenha-mcp.cjs',
   'runtime/resenha-skills.cjs',
   'runtime/plugins/resenha-agents-control.js',
