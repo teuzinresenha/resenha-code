@@ -9,6 +9,8 @@ const require=createRequire(import.meta.url);
 const root=globalThis.resenhaPaths.install;
 const network=require(path.join(root,'runtime','network.cjs'));
 const providers=require(path.join(root,'runtime','providers.cjs'));
+const localProviders=require(path.join(root,'runtime','local-providers.cjs'));
+const checkpointsLib=require(path.join(root,'runtime','checkpoints.cjs'));
 const gatewayLib=require(path.join(root,'runtime','gateway.cjs'));
 const createSettings=require(path.join(root,'runtime','agents-settings.cjs'));
 const { createLibrary }=require(path.join(root,'runtime','jailbreaks.cjs'));
@@ -1500,6 +1502,62 @@ ipcMain.handle('resenha:gateway-set', async (event, value) => {
   const report = await gatewayReport();
   const error = report.status.error || '';
   return error ? { ...report, ok: false, error } : { ...report, ok: true };
+});
+
+// Servidores de modelo locais (Ollama, LM Studio, llama.cpp, vLLM...). Só consulta as portas
+// conhecidas em 127.0.0.1; quem não responde é ausência, não erro.
+ipcMain.handle('resenha:local-providers', async event => {
+  check(event);
+  try {
+    return { ok: true, servers: await localProviders.detectLocalProviders() };
+  } catch (error) {
+    return { ok: false, servers: [], error: error && error.message ? error.message : String(error) };
+  }
+});
+
+// Checkpoints por tarefa: foto do worktree do projeto aberto em refs/resenha/checkpoints/*.
+// Toda falha é valor, nunca exceção cruzando o IPC.
+function checkpointProjectDir(request) {
+  const hint = typeof request?.projectDir === 'string' && request.projectDir.trim() ? request.projectDir.trim() : '';
+  return projectLib.resolveProjectDir(paths, hint);
+}
+
+ipcMain.handle('resenha:checkpoint-create', async (event, request) => {
+  check(event);
+  const projectDir = checkpointProjectDir(request);
+  try {
+    const checkpoint = checkpointsLib.createCheckpoint(projectDir, {
+      label: typeof request?.label === 'string' ? request.label : '',
+      auto: !!request?.auto
+    });
+    return { ok: true, projectDir, checkpoint };
+  } catch (error) {
+    return { ok: false, projectDir, error: error && error.message ? error.message : String(error) };
+  }
+});
+
+ipcMain.handle('resenha:checkpoint-list', async (event, request) => {
+  check(event);
+  const projectDir = checkpointProjectDir(request);
+  try {
+    return { ok: true, projectDir, checkpoints: checkpointsLib.listCheckpoints(projectDir) };
+  } catch (error) {
+    return { ok: false, projectDir, checkpoints: [], error: error && error.message ? error.message : String(error) };
+  }
+});
+
+ipcMain.handle('resenha:checkpoint-restore', async (event, request) => {
+  check(event);
+  const projectDir = checkpointProjectDir(request);
+  const id = typeof request?.id === 'string' ? request.id : '';
+  try {
+    // Foto do estado atual antes de voltar: o próprio rollback vira um ponto de retorno.
+    const safety = checkpointsLib.createCheckpoint(projectDir, { label: 'antes de restaurar', auto: true });
+    const result = checkpointsLib.restoreCheckpoint(projectDir, id);
+    return { ok: true, projectDir, ...result, safety };
+  } catch (error) {
+    return { ok: false, projectDir, error: error && error.message ? error.message : String(error) };
+  }
 });
 
 ipcMain.handle('resenha:improve', async (event, text) => {

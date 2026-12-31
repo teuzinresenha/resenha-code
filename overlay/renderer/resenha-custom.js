@@ -3395,6 +3395,158 @@
     }
   }
 
+  // ---------------------------------------------------------------- Checkpoints por tarefa
+  // Antes de cada envio o main grava uma foto do worktree do projeto (refs/resenha/checkpoints).
+  // A foto é assíncrona e tem teto de tempo: envio nunca fica preso esperando o git.
+  const CHECKPOINT_WAIT_MS = 2500;
+  let checkpointInFlight = null;
+  function saveAutoCheckpoint(label) {
+    if (!api || typeof api.checkpointCreate !== 'function') return Promise.resolve({ ok: false });
+    if (checkpointInFlight) return checkpointInFlight;
+    const call = api.checkpointCreate({ label: label || 'antes de enviar', auto: true })
+      .catch(error => ({ ok: false, error: error?.message || String(error) }));
+    const ceiling = new Promise(resolve => setTimeout(() => resolve({ ok: false, timeout: true }), CHECKPOINT_WAIT_MS));
+    checkpointInFlight = Promise.race([call, ceiling]).then(result => {
+      if (result && result.ok && result.checkpoint) {
+        document.documentElement.dataset.resenhaCheckpoint = result.checkpoint.id;
+      }
+      return result;
+    }).finally(() => { checkpointInFlight = null; });
+    return checkpointInFlight;
+  }
+  function isSendButton(node) {
+    const button = node && node.closest ? node.closest('form[data-component="composer"] button[aria-label]') : null;
+    if (!button) return null;
+    return /^(Enviar|Send)$/i.test((button.getAttribute('aria-label') || '').trim()) ? button : null;
+  }
+  function installCheckpointHook() {
+    if (window.__resenhaCheckpointHook) return;
+    window.__resenhaCheckpointHook = true;
+    // Captura o clique em Enviar: grava o checkpoint, devolve o clique ao app depois. A flag no
+    // botão evita que o clique devolvido seja interceptado de novo.
+    document.addEventListener('click', async event => {
+      const button = isSendButton(event.target);
+      if (!button || button.disabled || button.dataset.resenhaCheckpoint === '1') return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      button.dataset.resenhaCheckpoint = '1';
+      try { await saveAutoCheckpoint(); } catch {}
+      try { button.click(); } catch {}
+      setTimeout(() => { delete button.dataset.resenhaCheckpoint; }, 150);
+    }, true);
+    // Enter no compositor manda sem passar pelo botão; mesma coreografia, com clique sintético
+    // no fim (o app escuta keydown, então reemitir tecla não funcionaria).
+    document.addEventListener('keydown', async event => {
+      if (event.key !== 'Enter' || event.shiftKey || event.isComposing || event.resenhaCheckpointReplay) return;
+      const editor = event.target && event.target.closest ? event.target.closest('[data-component="composer-editor"]') : null;
+      if (!editor) return;
+      const button = sendButton();
+      if (!button || button.disabled || button.dataset.resenhaCheckpoint === '1') return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      button.dataset.resenhaCheckpoint = '1';
+      try { await saveAutoCheckpoint(); } catch {}
+      try { button.click(); } catch {}
+      setTimeout(() => { delete button.dataset.resenhaCheckpoint; }, 150);
+    }, true);
+  }
+  function checkpointDate(iso) {
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) return '';
+    return date.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  }
+  function openCheckpointsModal() {
+    if (document.querySelector('.resenha-checkpoints-dialog')) return;
+    const dialog = document.createElement('dialog');
+    dialog.className = 'resenha-modal resenha-checkpoints-dialog';
+    dialog.innerHTML = '<h2>Checkpoints do projeto</h2>'
+      + '<p>Antes de cada envio o Resenha fotografa o worktree do projeto aberto (rastreados e não rastreados, respeitando o .gitignore). Restaurar devolve os arquivos daquela foto e apaga os criados depois; o estado atual é salvo antes como checkpoint, então o próprio rollback também volta.</p>'
+      + '<div class="resenha-ckpt-list" role="list"></div>'
+      + '<p class="resenha-ckpt-feedback" role="status" aria-live="polite"></p>'
+      + '<footer><button type="button" class="resenha-ckpt-manual">Criar checkpoint agora</button><button type="button" class="resenha-ckpt-close">Fechar</button></footer>';
+    const list = dialog.querySelector('.resenha-ckpt-list');
+    const feedback = dialog.querySelector('.resenha-ckpt-feedback');
+    const manual = dialog.querySelector('.resenha-ckpt-manual');
+    dialog.querySelector('.resenha-ckpt-close').onclick = () => dialog.remove();
+    dialog.addEventListener('cancel', event => { event.preventDefault(); dialog.remove(); });
+    function render(items) {
+      list.textContent = '';
+      if (!items.length) {
+        const empty = document.createElement('p');
+        empty.className = 'resenha-ckpt-empty';
+        empty.textContent = 'Nenhum checkpoint ainda. Eles nascem no próximo envio ou em "Criar checkpoint agora".';
+        list.append(empty);
+        return;
+      }
+      for (const entry of items) {
+        const row = document.createElement('div');
+        row.className = 'resenha-ckpt-row';
+        row.setAttribute('role', 'listitem');
+        const main = document.createElement('div');
+        main.className = 'resenha-ckpt-main';
+        const title = document.createElement('span');
+        title.className = 'resenha-ckpt-label';
+        title.textContent = entry.label || 'checkpoint';
+        const meta = document.createElement('span');
+        meta.className = 'resenha-ckpt-meta';
+        meta.textContent = checkpointDate(entry.createdAt) + ' · ' + entry.files + (entry.files === 1 ? ' arquivo' : ' arquivos') + (entry.branch ? ' · ' + entry.branch : '') + (entry.clean ? ' · sem alterações' : '');
+        main.append(title, meta);
+        const restore = document.createElement('button');
+        restore.type = 'button';
+        restore.className = 'resenha-ckpt-restore';
+        restore.textContent = 'Restaurar';
+        restore.onclick = async () => {
+          if (!window.confirm('Restaurar o checkpoint "' + (entry.label || entry.id) + '"?\n\nOs arquivos alterados depois dele voltam ao estado dele; os criados depois são apagados. O estado atual é salvo antes como checkpoint "antes de restaurar".')) return;
+          restore.disabled = true;
+          feedback.textContent = 'Restaurando…';
+          try {
+            const result = await api.checkpointRestore({ id: entry.id });
+            if (!result || !result.ok) throw new Error(result?.error || 'Falha ao restaurar.');
+            feedback.textContent = 'Restaurado: ' + result.restored + ' arquivo(s) da foto, ' + result.removed + ' removido(s). Estado anterior guardado como ' + (result.safety?.id || 'checkpoint' ) + '.';
+            toast('Checkpoint restaurado.');
+          } catch (error) {
+            feedback.textContent = error?.message || String(error);
+          } finally {
+            restore.disabled = false;
+            refresh();
+          }
+        };
+        row.append(main, restore);
+        list.append(row);
+      }
+    }
+    async function refresh() {
+      try {
+        const result = await api.checkpointList({});
+        if (!result || !result.ok) {
+          feedback.textContent = result?.error || 'Não foi possível listar os checkpoints.';
+          render([]);
+          return;
+        }
+        render(result.checkpoints || []);
+      } catch (error) {
+        feedback.textContent = error?.message || String(error);
+      }
+    }
+    manual.onclick = async () => {
+      manual.disabled = true;
+      feedback.textContent = 'Fotografando o worktree…';
+      try {
+        const result = await api.checkpointCreate({ label: 'manual' });
+        if (!result || !result.ok) throw new Error(result?.error || 'Falha ao criar checkpoint.');
+        feedback.textContent = 'Checkpoint ' + result.checkpoint.id + ' criado (' + result.checkpoint.files + ' arquivos).';
+        refresh();
+      } catch (error) {
+        feedback.textContent = error?.message || String(error);
+      } finally {
+        manual.disabled = false;
+      }
+    };
+    document.body.append(dialog);
+    dialog.showModal();
+    refresh();
+  }
+
   function wire(bar) {
     // Rotacionar, auto-rotação e internet normal ficam na barrinha do compositor. O botão Rede também.
     bar.querySelectorAll('.resenha-net-pill').forEach(b => { b.onclick = event => { event.stopPropagation(); toggleNetPanel(b); }; });
@@ -3409,6 +3561,7 @@
     bar.querySelectorAll('.resenha-autowarp').forEach(b => { b.onclick = toggleAutoWarp; });
     bar.querySelectorAll('.resenha-jailbreak').forEach(b => { b.onclick = e => createJailbreak(e.currentTarget); });
     bar.querySelectorAll('.resenha-analyze').forEach(b => { b.onclick = () => openAnalyzerModal(); });
+    bar.querySelectorAll('.resenha-checkpoints').forEach(b => { b.onclick = () => openCheckpointsModal(); });
     bar.querySelectorAll('.resenha-improve').forEach(b => { b.onclick = e => improve(bar, e.currentTarget); });
     bar.querySelectorAll('.resenha-jailbreak-lib').forEach(b => { b.onclick = () => openJailbreakModal(); });
     bar.querySelectorAll('.resenha-update-pill').forEach(b => { b.onclick = () => installUpdateFromPill(); });
@@ -3463,6 +3616,7 @@
           <button type="button" class="resenha-jailbreak" title="Cria uma conversa nova com a skill jailbreak-creator-v12: entrevista curta com persona, apelido e nível de agressividade personalizados">Criar Jailbreak</button>
           <button type="button" class="resenha-improve" title="Reescreve o prompt do compositor: usa o modelo conectado e cai para organização local se a IA falhar">+ Melhorar</button>
           <button type="button" class="resenha-analyze" title="Analisar um arquivo (.exe, .dll, script, documento, pacote) sem executá-lo: estrutura, indicadores de risco e o que ele provavelmente faz">Analisar arquivo</button>
+          <button type="button" class="resenha-checkpoints" title="Checkpoints do projeto: foto do worktree antes de cada envio, com restauração de um clique">Checkpoints</button>
           <button type="button" class="resenha-undo" hidden title="Restaurar o texto original">Desfazer</button>
           <button type="button" class="resenha-jailbreak-lib" data-active="false" title="Biblioteca de jailbreaks do projeto e colar texto">Biblioteca</button>
         </div>
@@ -3520,6 +3674,7 @@
   // nenhum componente que o mount precise recriar (custo alto por token).
   mountObserver.observe(document.body, { childList: true, subtree: true });
 
+  installCheckpointHook();
   mount();
   api.get().then(value => { apply(value); checkUpdateOnStartup(); }).catch(error => toast(error.message || String(error)));
   api.autoWarpGet?.().then(value => { applyAutoWarp(!!value?.enabled, value); if (autoWarpEnabled) scheduleAutoWarpCheck(800); }).catch(() => {});

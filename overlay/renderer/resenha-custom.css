@@ -1529,3 +1529,22 @@ html[data-resenha-missions="on"] .scroll-view__viewport:has([data-component="ses
   .resenha-an-meta dt { margin-top: 5px; }
   .resenha-an-row { flex-direction: column; gap: 2px; }
 }
+/* ---------- Provedores locais (Configuracoes > Provedores) ---------- */
+.resenha-local-actions { margin: 10px 0 8px; }
+.resenha-local-list { display: flex; flex-direction: column; gap: 6px; }
+.resenha-local-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border: 1px solid var(--resenha-line, rgba(255, 255, 255, .1)); border-radius: 9px; background: rgba(255, 255, 255, .025); }
+.resenha-local-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.resenha-local-name { font: 600 12.5px/1.35 ui-sans-serif, system-ui, "Segoe UI", sans-serif; color: var(--resenha-ink, #eceff3); }
+.resenha-local-meta { font: 10.5px/1.4 ui-monospace, Consolas, monospace; color: var(--resenha-faint, #7f8791); overflow-wrap: anywhere; }
+.resenha-local-feedback { min-height: 16px; margin-top: 6px; }
+
+/* ---------- Checkpoints do projeto ---------- */
+.resenha-checkpoints-dialog { width: min(680px, 94vw); max-height: 86vh; overflow-y: auto; }
+.resenha-ckpt-list { display: flex; flex-direction: column; gap: 6px; margin: 12px 0 8px; max-height: 46vh; overflow-y: auto; }
+.resenha-ckpt-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 10px; border: 1px solid var(--resenha-line, rgba(255, 255, 255, .1)); border-radius: 9px; background: rgba(255, 255, 255, .025); }
+.resenha-ckpt-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.resenha-ckpt-label { font: 600 12.5px/1.35 ui-sans-serif, system-ui, "Segoe UI", sans-serif; color: var(--resenha-ink, #eceff3); overflow-wrap: anywhere; }
+.resenha-ckpt-meta { font: 10.5px/1.4 ui-monospace, Consolas, monospace; color: var(--resenha-faint, #7f8791); }
+.resenha-ckpt-empty { font: 12px/1.5 ui-sans-serif, system-ui, "Segoe UI", sans-serif; color: var(--resenha-faint, #7f8791); }
+.resenha-ckpt-feedback { min-height: 16px; margin: 0 0 10px; font: 11.5px/1.45 ui-sans-serif, system-ui, "Segoe UI", sans-serif; color: var(--resenha-faint, #7f8791); overflow-wrap: anywhere; }
+.resenha-checkpoints-dialog footer { display: flex; justify-content: flex-end; gap: 8px; }

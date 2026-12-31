@@ -4,10 +4,14 @@ import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
 import { spawn } from "node:child_process";
+import { createRequire } from "node:module";
 
-// Atualizador do Resenha Code: consulta o ultimo release no GitHub, baixa o
-// ResenhaCode-Setup.exe com progresso, confere o SHA-256 publicado e instala por cima
-// (o instalador espera este processo sair via /wait-pid). Sem flag RESENHA_DISABLE_UPDATE,
+const require = createRequire(import.meta.url);
+
+// Atualizador do Resenha Code: consulta o ultimo release no GitHub, baixa o artefato da
+// plataforma com progresso (Windows: ResenhaCode-Setup.exe, instalador espera este processo
+// sair via /wait-pid; Linux: ResenhaCode-Linux-<arch>.AppImage, trocado por cima do AppImage
+// em uso e reaberto), confere o SHA-256 publicado e instala. Sem flag RESENHA_DISABLE_UPDATE,
 // nenhuma chamada de rede acontece.
 //
 // Fluxo automatico: ao abrir o app (quando autoUpdate esta ligado em resenha-ui.json, padrao),
@@ -18,7 +22,23 @@ import { spawn } from "node:child_process";
 // Chats, configuracoes e perfil ficam fora da pasta de instalacao e nao sao tocados.
 const REPO = "teuzinresenha/resenha-code";
 const SETUP_ASSET = "ResenhaCode-Setup.exe";
-const SHA_ASSET = "ResenhaCode-Setup.exe.sha256";
+let assetPickerCache = null;
+// O contrato de nomes dos assets vive em runtime/release-asset.cjs (puro, testado sem Electron).
+function assetPicker() {
+  if (assetPickerCache) return assetPickerCache;
+  const installRoot = globalThis.resenhaPaths?.install || "";
+  const here = path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1"));
+  const candidates = [
+    installRoot ? path.join(installRoot, "runtime", "release-asset.cjs") : "",
+    // repo: overlay/main -> runtime; staging: electron/resources/app/out/main -> runtime
+    path.resolve(here, "..", "..", "runtime", "release-asset.cjs"),
+    path.resolve(here, "..", "..", "..", "..", "..", "runtime", "release-asset.cjs")
+  ].filter(Boolean);
+  for (const candidate of candidates) {
+    try { assetPickerCache = require(candidate); return assetPickerCache; } catch {}
+  }
+  throw new Error("Módulo de assets de release não encontrado (runtime/release-asset.cjs).");
+}
 const versionPattern = /^(?:0|[1-9]\d{0,7})\.(?:0|[1-9]\d{0,7})\.(?:0|[1-9]\d{0,7})$/;
 const AUTO_UPDATE_DELAY_MS = 4000;
 const AUTO_UPDATE_RETRY_MS = 15000;
@@ -66,24 +86,24 @@ async function fetchLatest() {
   throw lastError || new Error("Falha ao consultar releases no GitHub.");
 }
 
-function findAsset(release, name) {
-  return (release.assets || []).find(asset => asset.name === name) || null;
-}
-
 async function checkLatest() {
   const currentVersion = app.getVersion();
   if (disabled()) return { ok: true, disabled: disabled(), currentVersion, upToDate: true, message: "Atualização automática desativada (RESENHA_DISABLE_UPDATE=1)." };
   const release = await fetchLatest();
   const latest = String(release.tag_name || "").replace(/^v/, "");
-  const setup = findAsset(release, SETUP_ASSET);
+  const picked = assetPicker().pickAsset(release, process.platform, process.arch);
+  const setup = picked?.asset || null;
   if (!versionPattern.test(latest) || !setup?.browser_download_url) {
-    return { ok: true, disabled: false, currentVersion, upToDate: true, message: "Release mais recente sem ResenhaCode-Setup.exe reconhecível." };
+    const wanted = process.platform === "darwin"
+      ? "esta plataforma ainda não tem instalador publicado"
+      : "sem " + (picked?.name || (process.platform === "linux" ? assetPicker().appImageName(process.arch) : SETUP_ASSET)) + " reconhecível";
+    return { ok: true, disabled: false, currentVersion, upToDate: true, message: "Release mais recente " + wanted + "." };
   }
   const upToDate = !newerVersion(latest, currentVersion);
   let expectedSha = "";
   const digest = String(setup.digest || "");
   if (/^sha256:[0-9a-f]{64}$/i.test(digest)) expectedSha = digest.slice(7).toLowerCase();
-  const shaAsset = findAsset(release, SHA_ASSET);
+  const shaAsset = picked.shaAsset;
   return {
     ok: true,
     disabled: false,
@@ -92,6 +112,7 @@ async function checkLatest() {
     upToDate,
     tag: release.tag_name,
     url: release.html_url || "",
+    assetName: picked.name,
     assetUrl: setup.browser_download_url,
     assetSize: Number(setup.size) || 0,
     expectedSha,
@@ -144,7 +165,7 @@ async function runDownload(info, emit) {
   cleanupOldUpdateDirs(dirName);
   const dir = path.join(os.tmpdir(), dirName);
   fs.mkdirSync(dir, { recursive: true });
-  const file = path.join(dir, SETUP_ASSET);
+  const file = path.join(dir, info.assetName || SETUP_ASSET);
   const response = await fetch(info.assetUrl, {
     headers: { "User-Agent": "Resenha-Code-Updater" },
     signal: AbortSignal.timeout(15 * 60 * 1000)
@@ -206,8 +227,30 @@ function downloadUpdate(info, emit) {
   return downloadPending;
 }
 
+// Linux: o AppImage em uso é um arquivo common; a troca é copiar para .new, chmod 755 e
+// rename por cima (atômico, o binário em execução segue pelo inode antigo). Depois reabre
+// o AppImage novo com os mesmos argumentos e o app fecha.
+function replaceAppImageAndRelaunch() {
+  const target = process.env.APPIMAGE && fs.existsSync(process.env.APPIMAGE) ? process.env.APPIMAGE : "";
+  if (!target) throw new Error("Atualização no Linux exige executar o Resenha Code como AppImage (variável APPIMAGE ausente).");
+  const staged = target + ".new";
+  try {
+    fs.copyFileSync(downloaded.file, staged);
+    fs.chmodSync(staged, 0o755);
+    fs.renameSync(staged, target);
+  } catch (error) {
+    try { fs.rmSync(staged, { force: true }); } catch {}
+    throw new Error("Não foi possível trocar o AppImage em " + target + ": " + (error?.message || String(error)));
+  }
+  const child = spawn(target, process.argv.slice(1), { detached: true, stdio: "ignore" });
+  child.on("error", () => {});
+  child.unref();
+  return child;
+}
+
 function launchInstaller() {
   if (!downloaded?.file || !fs.existsSync(downloaded.file)) throw new Error("Baixe a atualização antes de instalar.");
+  if (process.platform === "linux") return replaceAppImageAndRelaunch();
   // /no-warp evita qualquer elevacao: o WARP ja foi verificado na instalacao inicial.
   const child = spawn(downloaded.file, ["/wait-pid=" + process.pid, "/silent", "/no-warp"], {
     detached: true,

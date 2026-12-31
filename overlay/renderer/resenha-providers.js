@@ -85,6 +85,97 @@
       }
     }, ms);
   }
+  // Servidores de modelo que já estão rodando nesta máquina (Ollama, LM Studio, llama.cpp,
+  // vLLM, Jan, KoboldCpp, text-generation-webui). O clique só consulta as portas conhecidas
+  // em 127.0.0.1 e, se achar algum, salva como provedor customizado pelo mesmo caminho do
+  // formulário acima — nada é baixado nem iniciado aqui.
+  function createLocalSection() {
+    const section = document.createElement('section');
+    section.className = 'settings-section resenha-local-section';
+    section.innerHTML = [
+      '<h3 class="settings-section-title">Provedores locais</h3>',
+      '<p>Procura servidores de modelo compatíveis com OpenAI já rodando neste computador (Ollama, LM Studio, llama.cpp, vLLM, Jan, KoboldCpp, text-generation-webui). Nada é baixado: só as portas locais conhecidas são consultadas.</p>',
+      '<div class="resenha-local-actions"><button type="button" class="resenha-local-scan">Procurar nesta máquina</button></div>',
+      '<div class="resenha-local-list" role="list"></div>',
+      '<p class="resenha-local-feedback" role="status" aria-live="polite"></p>'
+    ].join('');
+    const scan = section.querySelector('.resenha-local-scan');
+    const list = section.querySelector('.resenha-local-list');
+    const feedback = section.querySelector('.resenha-local-feedback');
+    let servers = [];
+    let busy = false;
+    function setBusy(value) {
+      busy = value;
+      scan.disabled = value;
+      list.querySelectorAll('button').forEach(button => { button.disabled = value; });
+    }
+    function render() {
+      list.textContent = '';
+      for (const server of servers) {
+        const row = document.createElement('div');
+        row.className = 'resenha-local-row';
+        row.setAttribute('role', 'listitem');
+        const main = document.createElement('div');
+        main.className = 'resenha-local-main';
+        const name = document.createElement('span');
+        name.className = 'resenha-local-name';
+        name.textContent = server.name;
+        const meta = document.createElement('span');
+        meta.className = 'resenha-local-meta';
+        meta.textContent = server.baseURL + ' · ' + server.modelCount + (server.modelCount === 1 ? ' modelo' : ' modelos');
+        main.append(name, meta);
+        const add = document.createElement('button');
+        add.type = 'button';
+        add.className = 'resenha-local-add';
+        add.textContent = 'Adicionar';
+        add.onclick = async () => {
+          if (busy) return;
+          setBusy(true);
+          feedback.textContent = 'Salvando ' + server.name + '…';
+          try {
+            const result = await api.saveProvider({
+              name: server.name + ' (local)',
+              baseURL: server.baseURL,
+              apiKey: '',
+              models: server.models
+            });
+            feedback.textContent = server.name + ': ' + (result?.reloadPending
+              ? 'provedor salvo. Reabra o Resenha Code para carregar os modelos.'
+              : 'provedor salvo com ' + server.modelCount + ' modelo(s). Já disponível no seletor.');
+            add.textContent = 'Salvo';
+            add.disabled = true;
+          } catch (error) {
+            feedback.textContent = server.name + ': ' + (error?.message || String(error));
+          } finally {
+            setBusy(false);
+            if (add.textContent !== 'Salvo') add.disabled = false;
+          }
+        };
+        row.append(main, add);
+        list.append(row);
+      }
+    }
+    scan.onclick = async () => {
+      if (busy) return;
+      setBusy(true);
+      feedback.textContent = 'Consultando portas locais…';
+      try {
+        const result = await api.localProviders();
+        if (!result?.ok) throw new Error(result?.error || 'Não foi possível procurar servidores locais.');
+        servers = Array.isArray(result.servers) ? result.servers : [];
+        render();
+        feedback.textContent = servers.length
+          ? servers.length + (servers.length === 1 ? ' servidor encontrado. Adicione o que quiser.' : ' servidores encontrados. Adicione os que quiser.')
+          : 'Nenhum servidor local respondeu nas portas conhecidas. Inicie o servidor (ex.: ollama serve) e procure de novo.';
+      } catch (error) {
+        feedback.textContent = error?.message || String(error);
+        render();
+      } finally {
+        setBusy(false);
+      }
+    };
+    return { section };
+  }
   function createGatewaySection() {
     const section = document.createElement('section');
     section.className = 'settings-section resenha-gateway-section';
@@ -246,6 +337,12 @@
         card.querySelector('button').onclick = openProvider;
         panel.prepend(card);
       }
+      if (!panel.querySelector('.resenha-local-section')) {
+        const local = createLocalSection();
+        const card = panel.querySelector('.resenha-provider-card');
+        if (card) card.insertAdjacentElement('afterend', local.section);
+        else panel.prepend(local.section);
+      }
       if (!panel.querySelector('.resenha-gateway-section')) {
         const gateway = createGatewaySection();
         const card = panel.querySelector('.resenha-provider-card');
@@ -269,7 +366,7 @@
   // Vigia leve: se o observer for pausado com a janela em segundo plano, o painel de
   // Provedores ainda recebe os cards.
   setInterval(() => {
-    const pending = [...document.querySelectorAll('.settings-providers')].some(panel => !panel.querySelector('.resenha-gateway-section'));
+    const pending = [...document.querySelectorAll('.settings-providers')].some(panel => !panel.querySelector('.resenha-gateway-section') || !panel.querySelector('.resenha-local-section'));
     if (pending) mount();
   }, 1500);
   mount();

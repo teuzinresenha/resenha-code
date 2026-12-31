@@ -82,7 +82,9 @@ com os dados vivendo na própria máquina. Nada aqui é oficial do OpenCode.
 - **Painel da sessão**: aba **Contexto** com resumo do último passo, **consumo total da sessão** (entrada, saída, raciocínio, cache leitura/escrita, custo e janela estimada) e composição detalhada do último passo; abas **Revisão**, **Navegador** e **Terminal** no mesmo painel lateral.
 - **Contexto em detalhe**: **Contexto atual** com anel de uso, total do último passo, modelo, mensagens e limite; **Consumo total da sessão** acumulado via API local (`session.tokens` + `context/usage`), com barra segmentada, porcentagem e valor de cada categoria, taxa de reaproveitamento de cache e janela estimada; **Composição do último passo** com maior consumidor em destaque, tokens restantes e média por mensagem.
 - **Atalho direto**: `Ctrl + Alt + C` abre/fecha o painel de Contexto.
-- **Compositor com ações rápidas**: cada barra começa pelo botão **Rede** (método WARP, Tor, VPN ou comando próprio) e pelo chip de estado da rede (os dois abrem o painel ancorado no botão clicado), seguidos de `Rotacionar IP`, `Auto-rotação`, `Internet normal`, `Criar Jailbreak`, `Analisar arquivo`, `+ Melhorar` (reescreve o prompt), `Desfazer`, biblioteca de `Jailbreak`, biblioteca de prompts e microfone para ditado.
+- **Provedores locais**: em **Configurações → Provedores**, o botão **Procurar nesta máquina** consulta as portas conhecidas em 127.0.0.1 (Ollama 11434, LM Studio 1234, llama.cpp 8080, vLLM 8000, Jan 1337, KoboldCpp 5001, text-generation-webui 5000), lista os modelos de cada servidor que responder em `/v1/models` e salva com um clique como provedor customizado. Nada é baixado nem iniciado pelo app.
+- **Checkpoints por tarefa**: antes de cada envio o app grava uma foto do worktree do projeto aberto (arquivos rastreados e não rastreados, respeitando `.gitignore`) como objeto git em `refs/resenha/checkpoints/*`, sem commit e sem sujar o índice. O botão **Checkpoints** na barra do compositor lista as fotos e restaura uma delas em um clique — o estado atual é salvo antes como checkpoint "antes de restaurar", então o próprio rollback também volta. Projetos fora do git não criam checkpoint; o envio segue normal.
+- **Compositor com ações rápidas**: cada barra começa pelo botão **Rede** (método WARP, Tor, VPN ou comando próprio) e pelo chip de estado da rede (os dois abrem o painel ancorado no botão clicado), seguidos de `Rotacionar IP`, `Auto-rotação`, `Internet normal`, `Criar Jailbreak`, `Analisar arquivo`, `Checkpoints`, `+ Melhorar` (reescreve o prompt), `Desfazer`, biblioteca de `Jailbreak`, biblioteca de prompts e microfone para ditado.
 - **Atualização automática**: ao abrir, o app consulta o último release estável no GitHub e, se houver versão nova, baixa o instalador em segundo plano e confere o SHA-256 sozinho. Quando o app fica ocioso (sem sessão gerando e sem uso de teclado/mouse por 1 minuto), instala em silêncio, fecha e reabre já na versão nova; o botão **Atualizar vX** na barra do compositor instala na hora. Conversas e configurações ficam intactas.
 - **Sobre e atualizações (estilo iOS)**: a pílula de versão (`v1.0.4`) na barra do compositor abre uma folha nos moldes dos Ajustes do iPhone com ícone, versão instalada, estado da atualização, barra de progresso, interruptor de download automático, **Verificar atualização agora**, link das notas no GitHub e o botão **Baixar e instalar vX** (consulta → download → SHA-256 → instalação silenciosa). Erros ficam visíveis na folha e podem ser repetidos sem fechar.
 - **Entrada de contexto**: botões de nova aba para Contexto, Revisão, Navegador, Terminal e abrir arquivo do projeto.
@@ -123,9 +125,9 @@ com os dados vivendo na própria máquina. Nada aqui é oficial do OpenCode.
 | **Versão** | `1.0.4` (beta) |
 | **Status** | Em fase de testes — desenvolvimento ativo |
 | **Lançamento** | Dezembro de 2026 |
-| **Sistema** | Windows 10 / 11 x64 |
+| **Sistema** | Windows 10 / 11 x64 (Linux em desenvolvimento — veja [docs/LINUX.md](docs/LINUX.md)) |
 | **Licença** | MIT |
-| **Instalador** | `ResenhaCode-Setup.exe` (payload completo, sem assinatura Authenticode) |
+| **Instalador** | `ResenhaCode-Setup.exe` (payload completo, sem assinatura Authenticode); Linux: `ResenhaCode-Linux-<arch>.AppImage` |
 
 ## Download e instalação
 
