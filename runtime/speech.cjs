@@ -7,7 +7,9 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { spawn } = require('node:child_process');
+const { spawn, spawnSync } = require('node:child_process');
+const { Readable, Transform } = require('node:stream');
+const { pipeline } = require('node:stream/promises');
 const { resolvePaths } = require('./paths.cjs');
 
 const TARGET_RATE = 16000;
@@ -661,6 +663,113 @@ function createDictationHub(defaults = {}) {
   return { start, push, cancel, count, shutdown };
 }
 
+// ---------- Motor de ditado sob demanda ----------
+// O instalador não traz mais o whisper.cpp nem o modelo (~559 MB): na primeira vez que o
+// microfone é usado, o app baixa o binário oficial (release b5907) e o modelo único.
+const WHISPER_RELEASE = 'b5907';
+const WHISPER_BIN_URL = 'https://github.com/ggml-org/whisper.cpp/releases/download/' + WHISPER_RELEASE + '/whisper-bin-x64.zip';
+const WHISPER_MODEL_URL = 'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/' + SINGLE_MODEL;
+const WHISPER_BIN_KEEP = /^(whisper-cli\.exe|whisper\.dll|ggml\.dll|ggml-base\.dll|ggml-cpu-.*\.dll)$/i;
+let enginePromise = null;
+
+async function downloadFile(url, target, label, onProgress) {
+  const res = await fetch(url, { redirect: 'follow', signal: AbortSignal.timeout(900000) });
+  if (!res.ok || !res.body) throw new Error('HTTP ' + res.status + ' ao baixar ' + label);
+  const total = Number(res.headers.get('content-length') || 0);
+  const part = target + '.part';
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  let received = 0;
+  let lastReport = 0;
+  const counter = new Transform({
+    transform(chunk, _encoding, callback) {
+      received += chunk.length;
+      const now = Date.now();
+      if (now - lastReport > 250) {
+        lastReport = now;
+        onProgress({ received, total, percent: total ? Math.min(100, received * 100 / total) : 0 });
+      }
+      callback(null, chunk);
+    }
+  });
+  try {
+    await pipeline(Readable.fromWeb(res.body), counter, fs.createWriteStream(part));
+    fs.renameSync(part, target);
+  } catch (error) {
+    try { fs.rmSync(part, { force: true }); } catch {}
+    throw new Error('falha ao baixar ' + label + ': ' + (error && error.message ? error.message : String(error)));
+  }
+  onProgress({ received, total: total || received, percent: 100 });
+  return target;
+}
+
+function extractWhisperBinary(zipPath, binDir) {
+  if (process.platform !== 'win32') throw new Error('download automático do whisper.cpp só está disponível no Windows');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'resenha-whisper-x-'));
+  try {
+    const out = path.join(tmp, 'x');
+    fs.mkdirSync(out, { recursive: true });
+    // tar.exe do Windows 10+ (bsdtar) extrai zip; o ZipFile do .NET fica de reserva.
+    let ok = false;
+    try {
+      const r = spawnSync('tar.exe', ['-xf', zipPath, '-C', out], { encoding: 'utf8', timeout: 120000 });
+      ok = r.status === 0 && !r.error;
+    } catch { ok = false; }
+    if (!ok) {
+      const quote = value => '\'' + value.replace(/'/g, "''") + '\'';
+      const ps = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
+        'Add-Type -AssemblyName System.IO.Compression.FileSystem; [IO.Compression.ZipFile]::ExtractToDirectory(' + quote(zipPath) + ', ' + quote(out) + ')'
+      ], { encoding: 'utf8', timeout: 120000 });
+      ok = ps.status === 0;
+    }
+    if (!ok) throw new Error('falha ao extrair whisper-bin-x64.zip');
+    const release = path.join(out, 'Release');
+    const src = fs.existsSync(release) ? release : out;
+    fs.mkdirSync(binDir, { recursive: true });
+    for (const name of fs.readdirSync(src)) {
+      if (!WHISPER_BIN_KEEP.test(name)) continue;
+      fs.copyFileSync(path.join(src, name), path.join(binDir, name));
+    }
+    if (!fs.existsSync(path.join(binDir, 'whisper-cli.exe')) || !fs.existsSync(path.join(binDir, 'whisper.dll'))) {
+      throw new Error('whisper-cli.exe/whisper.dll não vieram no pacote baixado');
+    }
+  } finally {
+    try { fs.rmSync(tmp, { recursive: true, force: true }); } catch {}
+  }
+}
+
+// Baixa o que faltar (binário e/ou modelo) para paths.install/runtime/whisper. Chamadas
+// simultâneas compartilham a mesma promessa; em falha, a próxima tentativa recomeça.
+function ensureEngine(options = {}) {
+  if (enginePromise) return enginePromise;
+  const paths = options.paths || resolvePaths();
+  const report = typeof options.onProgress === 'function' ? options.onProgress : () => {};
+  enginePromise = (async () => {
+    const base = path.join(paths.install, 'runtime', 'whisper');
+    const before = resolveSpeech({ paths, candidates: [SINGLE_MODEL] });
+    if (!before.binaryExists) {
+      report({ phase: 'binary', percent: 0, text: 'Baixando whisper.cpp…' });
+      const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'resenha-whisper-dl-'));
+      try {
+        const zip = path.join(tmp, 'whisper-bin-x64.zip');
+        await downloadFile(WHISPER_BIN_URL, zip, 'whisper-bin-x64.zip', p => report({ phase: 'binary', percent: p.percent, received: p.received, total: p.total }));
+        extractWhisperBinary(zip, base);
+      } finally {
+        try { fs.rmSync(tmp, { recursive: true, force: true }); } catch {}
+      }
+    }
+    if (!before.modelExists) {
+      report({ phase: 'model', percent: 0, text: 'Baixando modelo de ditado…' });
+      await downloadFile(WHISPER_MODEL_URL, path.join(base, 'models', SINGLE_MODEL), SINGLE_MODEL,
+        p => report({ phase: 'model', percent: p.percent, received: p.received, total: p.total }));
+    }
+    const after = resolveSpeech({ paths, candidates: [SINGLE_MODEL] });
+    if (!after.binaryExists || !after.modelExists) throw new Error('motor de ditado incompleto após o download');
+    report({ phase: 'done', percent: 100, text: 'Motor de ditado pronto' });
+    return status({ paths });
+  })();
+  return enginePromise.finally(() => { enginePromise = null; });
+}
+
 module.exports = {
   TARGET_RATE,
   DEFAULT_MODEL,
@@ -686,7 +795,8 @@ module.exports = {
   peakOf,
   findQuietCut,
   transcribePcm,
-  transcribeWavFile
+  transcribeWavFile,
+  ensureEngine
 };
 
 if (require.main === module) {

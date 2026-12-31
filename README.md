@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/teuzinresenha/resenha-code/releases"><img alt="Versão" src="https://img.shields.io/badge/vers%C3%A3o-1.0.3%20beta-0a84ff?style=for-the-badge" /></a>
+  <a href="https://github.com/teuzinresenha/resenha-code/releases"><img alt="Versão" src="https://img.shields.io/badge/vers%C3%A3o-1.0.4%20beta-0a84ff?style=for-the-badge" /></a>
   <img alt="Status" src="https://img.shields.io/badge/status-em%20fase%20de%20testes-ff9f0a?style=for-the-badge" />
   <img alt="Plataforma" src="https://img.shields.io/badge/Windows-10%20%2F%2011-111827?style=for-the-badge&logo=windows11&logoColor=white" />
   <a href="LICENSE"><img alt="Licença" src="https://img.shields.io/badge/licen%C3%A7a-MIT-30d158?style=for-the-badge" /></a>
@@ -28,7 +28,7 @@
 ---
 
 > [!IMPORTANT]
-> **Versão 1.0.3 — em fase de testes (beta).** O Resenha Code está em desenvolvimento ativo e sendo
+> **Versão 1.0.4 — em fase de testes (beta).** O Resenha Code está em desenvolvimento ativo e sendo
 > testado no dia a dia. Recursos podem mudar, bugs podem aparecer e o instalador ainda não tem
 > assinatura digital. Se algo quebrar, abra uma [issue](https://github.com/teuzinresenha/resenha-code/issues)
 > com o máximo de detalhes possível — sua ajuda é o que faz o projeto evoluir.
@@ -48,7 +48,7 @@ O **Resenha Code** é um cliente desktop com agente de IA para Windows construí
 - **agentes especializados** para planejar, pesquisar, programar, desenhar interface, produzir vídeo e revisar;
 - **painel de sessão** com Contexto, Revisão, Navegador e Terminal;
 - **controle de rede** com WARP, rotação de IP e auto-rotação;
-- **ditado por voz offline** com Whisper;
+- **ditado por voz offline** com Whisper (o motor é baixado na primeira vez que você usa o microfone);
 - uma **interface própria** com vidro, temas, papéis de parede e uma aba completa de Personalização.
 
 É um projeto independente, feito para quem quer uma experiência de IA no desktop bonita, completa e
@@ -111,7 +111,7 @@ com os dados vivendo na própria máquina. Nada aqui é oficial do OpenCode.
 
 ### Voz, dados e idioma
 
-- **Ditado offline** com `whisper.cpp` e modelo `ggml-large-v3-turbo-q5_0` (incluído no instalador).
+- **Ditado offline** com `whisper.cpp` e modelo `ggml-large-v3-turbo-q5_0`. O instalador não carrega o motor: na primeira vez que o microfone é usado, o app baixa o `whisper-cli.exe` oficial e o modelo (~547 MB) para `runtime\whisper` e depois funciona offline.
 - **Interface em português do Brasil**.
 - **Exportação de conversa em TXT** e dados locais separados de outras instalações do OpenCode.
 
@@ -119,7 +119,7 @@ com os dados vivendo na própria máquina. Nada aqui é oficial do OpenCode.
 
 | | |
 | --- | --- |
-| **Versão** | `1.0.3` (beta) |
+| **Versão** | `1.0.4` (beta) |
 | **Status** | Em fase de testes — desenvolvimento ativo |
 | **Lançamento** | Dezembro de 2026 |
 | **Sistema** | Windows 10 / 11 x64 |
@@ -145,8 +145,9 @@ com os dados vivendo na própria máquina. Nada aqui é oficial do OpenCode.
 ```
 
 **Requisitos:** Windows 10/11 x64, conexão com a internet para os provedores de modelo e cerca de
-3 GB livres em disco (o instalador ocupa ~944 MB e usa espaço temporário para extrair os ~1,75 GB do
-payload). O Cloudflare WARP é opcional e pode ser instalado pelo próprio setup.
+2 GB livres em disco (o instalador ocupa ~380 MB e usa espaço temporário para extrair os ~1,05 GB do
+payload). O ditado por voz baixa o motor próprio na primeira vez que o microfone é usado e o
+Cloudflare WARP é opcional e pode ser instalado pelo próprio setup.
 
 **Desinstalação:** Aplicativos → Resenha Code → Desinstalar, ou `uninstall.exe /silent /purge` para
 remover também perfil e configurações.
@@ -181,15 +182,16 @@ resenha-code/
 ```
 
 **O que fica fora do Git e vai apenas no instalador:** binários do Electron/Node, o cliente CLI
-compilado do OpenCode, a biblioteca completa de skills de terceiros (≈ 12 mil arquivos), os binários
-e o modelo do Whisper (~575 MB) e dependências de `node_modules`. Isso mantém o repositório leve e
-legível; o release `ResenhaCode-Setup.exe` já entrega tudo pronto.
+compilado do OpenCode, a biblioteca de skills de terceiros (sem os packs marcados pelo antivírus e
+sem os mais pesados) e dependências de `node_modules`. O motor do Whisper (~559 MB) e o modelo do
+ditado não vão nem no Git nem no instalador: o app baixa sob demanda no primeiro uso do microfone.
+Isso mantém o repositório leve e legível; o release `ResenhaCode-Setup.exe` já entrega o app pronto.
 
 ## Compilar e desenvolver
 
 Pré-requisitos: **Node.js 22+**, **.NET Framework 4.x** (para o `csc.exe` do instalador) e uma
-instalação base do **Resenha Code** (ou do OpenCode 2.5.2) com os binários do Electron, CLI, Node,
-Whisper e a biblioteca de skills. O instalador oficial cria essa base em
+instalação base do **Resenha Code** (ou do OpenCode 2.5.2) com os binários do Electron, CLI, Node
+e a biblioteca de skills. O instalador oficial cria essa base em
 `%LOCALAPPDATA%\Programs\ResenhaCode`.
 
 ```powershell

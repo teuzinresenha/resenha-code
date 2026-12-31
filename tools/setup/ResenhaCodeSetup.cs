@@ -20,9 +20,9 @@ using Microsoft.Win32;
 [assembly: AssemblyProduct("Resenha Code")]
 [assembly: AssemblyDescription("Instalador do Resenha Code: OpenCode modificado + Auto WARP")]
 [assembly: AssemblyCompany("Resenha Code")]
-[assembly: AssemblyVersion("1.0.3.0")]
-[assembly: AssemblyFileVersion("1.0.3.0")]
-[assembly: AssemblyInformationalVersion("1.0.3")]
+[assembly: AssemblyVersion("1.0.4.0")]
+[assembly: AssemblyFileVersion("1.0.4.0")]
+[assembly: AssemblyInformationalVersion("1.0.4")]
 
 namespace ResenhaSetup
 {
@@ -39,7 +39,7 @@ namespace ResenhaSetup
 
     internal static class Program
     {
-        public const string Version = "1.0.3";
+        public const string Version = "1.0.4";
         public const string ResourceName = "payload.zip";
         public const string WarpMsiUrl = "https://1111-releases.cloudflareclient.com/windows/Cloudflare_WARP_Release-x64.msi";
 
@@ -495,166 +495,4 @@ namespace ResenhaSetup
         }
     }
 
-    internal sealed class SetupForm : Form
-    {
-        private readonly SetupOptions options;
-        private readonly Label titleLabel;
-        private readonly Label subLabel;
-        private readonly Label statusLabel;
-        private readonly ProgressBar bar;
-        private readonly Button openButton;
-        private readonly Button closeButton;
-        private readonly List<string> notes = new List<string>();
-        private bool finished;
-        private bool success;
-        private string errorMessage = "";
-        private int exitCode = 1;
-
-        public int ExitCode { get { return exitCode; } }
-
-        public SetupForm(SetupOptions options)
-        {
-            this.options = options;
-            Text = "Resenha Code Setup";
-            Font = new Font("Segoe UI", 9F, FontStyle.Regular, GraphicsUnit.Point);
-            FormBorderStyle = FormBorderStyle.FixedSingle;
-            MaximizeBox = false;
-            StartPosition = FormStartPosition.CenterScreen;
-            ClientSize = new Size(600, 230);
-            BackColor = Color.FromArgb(20, 22, 27);
-            ForeColor = Color.FromArgb(232, 235, 240);
-
-            titleLabel = new Label();
-            titleLabel.Text = "Resenha Code";
-            titleLabel.Font = new Font("Segoe UI", 16F, FontStyle.Bold, GraphicsUnit.Point);
-            titleLabel.ForeColor = Color.FromArgb(240, 243, 248);
-            titleLabel.AutoSize = true;
-            titleLabel.Location = new Point(24, 20);
-            Controls.Add(titleLabel);
-
-            subLabel = new Label();
-            subLabel.Text = "OpenCode modificado + Auto WARP, visao em tempo real e ditado local - v" + Program.Version;
-            subLabel.ForeColor = Color.FromArgb(160, 168, 180);
-            subLabel.AutoSize = false;
-            subLabel.Location = new Point(26, 56);
-            subLabel.Size = new Size(550, 20);
-            Controls.Add(subLabel);
-
-            statusLabel = new Label();
-            statusLabel.Text = "Iniciando...";
-            statusLabel.AutoEllipsis = true;
-            statusLabel.AutoSize = false;
-            statusLabel.Location = new Point(26, 92);
-            statusLabel.Size = new Size(548, 40);
-            Controls.Add(statusLabel);
-
-            bar = new ProgressBar();
-            bar.Location = new Point(26, 136);
-            bar.Size = new Size(548, 18);
-            bar.Minimum = 0;
-            bar.Maximum = 100;
-            bar.Style = ProgressBarStyle.Continuous;
-            Controls.Add(bar);
-
-            openButton = new Button();
-            openButton.Text = "Abrir Resenha Code";
-            openButton.Location = new Point(330, 178);
-            openButton.Size = new Size(150, 30);
-            openButton.Visible = false;
-            openButton.Enabled = false;
-            openButton.Click += delegate
-            {
-                try
-                {
-                    Installer.LaunchApp(options);
-                }
-                catch (Exception ex)
-                {
-                    MessageBox.Show(this, "Nao foi possivel abrir o Resenha Code: " + ex.Message, "Resenha Code Setup", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                }
-                Close();
-            };
-            Controls.Add(openButton);
-
-            closeButton = new Button();
-            closeButton.Text = "Fechar";
-            closeButton.Location = new Point(490, 178);
-            closeButton.Size = new Size(84, 30);
-            closeButton.Enabled = false;
-            closeButton.Click += delegate { Close(); };
-            Controls.Add(closeButton);
-        }
-
-        protected override void OnShown(EventArgs e)
-        {
-            base.OnShown(e);
-            Task.Factory.StartNew(delegate
-            {
-                try
-                {
-                    Installer.Run(options, Report);
-                    success = true;
-                }
-                catch (Exception ex)
-                {
-                    errorMessage = ex.Message;
-                }
-                try { BeginInvoke(new Action(Finish)); } catch { }
-            });
-        }
-
-        protected override void OnFormClosing(FormClosingEventArgs e)
-        {
-            if (!finished && e.CloseReason == CloseReason.UserClosing)
-            {
-                e.Cancel = true;
-                return;
-            }
-            base.OnFormClosing(e);
-        }
-
-        private void Report(int percent, string text)
-        {
-            if (IsDisposed) return;
-            try { BeginInvoke(new Action<int, string>(ApplyProgress), percent, text); } catch { }
-        }
-
-        private void ApplyProgress(int percent, string text)
-        {
-            if (IsDisposed) return;
-            if (percent >= 0) bar.Value = Math.Max(0, Math.Min(100, percent));
-            if (text == null) return;
-            if (percent < 0 && (text.StartsWith("WARP:", StringComparison.Ordinal) || text.StartsWith("Atalhos:", StringComparison.Ordinal)))
-            {
-                notes.Add(text);
-                statusLabel.Text = text;
-                return;
-            }
-            statusLabel.Text = text;
-        }
-
-        private void Finish()
-        {
-            finished = true;
-            closeButton.Enabled = true;
-            if (success)
-            {
-                exitCode = 0;
-                bar.Value = 100;
-                string summary = "Instalado com sucesso em " + options.InstallDir;
-                statusLabel.Text = summary + (notes.Count > 0 ? " | " + string.Join(" | ", notes.ToArray()) : "");
-                if (!options.NoLaunch)
-                {
-                    openButton.Visible = true;
-                    openButton.Enabled = true;
-                }
-            }
-            else
-            {
-                exitCode = 1;
-                statusLabel.Text = "Falha: " + errorMessage;
-                MessageBox.Show(this, "A instalacao falhou:\n\n" + errorMessage, "Resenha Code Setup", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            }
-        }
-    }
 }

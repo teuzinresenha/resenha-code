@@ -1,6 +1,6 @@
 {
   "name": "resenha-code",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "private": true,
   "description": "Resenha Code — cliente desktop de agente de IA para Windows (overlay, runtime e instalador).",
   "license": "MIT",

@@ -14,7 +14,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const freeLimitReset = require('./free-limit-reset.cjs');
 const SCRIPT = fileURLToPath(import.meta.url);
-const VERSION = '1.0.3';
+const VERSION = '1.0.4';
 const HOME = os.homedir();
 const APPDATA = process.env.APPDATA || path.join(HOME, 'AppData', 'Roaming');
 const LOCALAPPDATA = process.env.LOCALAPPDATA || path.join(HOME, 'AppData', 'Local');

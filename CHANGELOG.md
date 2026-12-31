@@ -1,5 +1,12 @@
 # Novidades do Resenha Code
 
+## 1.0.4 — instalador moderno e biblioteca de skills enxuta (dezembro de 2026)
+
+- **Instalador novo**: janela sem moldura com tema escuro do app, ícone oficial, selo de versão, destino visível, barra de progresso em gradiente com modo indeterminado animado, selo circular de status (girando → check verde → X vermelho), botões arredondados e arraste pela janela. A janela acompanha a escala do Windows (DPI). Toda a lógica de instalação silenciosa (`/silent`, `/dir=`, `/wait-pid=`, `/no-launch`) continua igual.
+- **Biblioteca de skills enxuta**: saem do payload do instalador os packs marcados pelo antivírus (playbooks de exploit/payload — `pentest-tools`, `src-hunter` e o pacote `skills`) e os packs mais pesados da biblioteca (`thox-ui`, `thox-ui-rust`, `thox-ui-cpp`, `thox-ui-csharp`, `diagram-design`, `taste-skill`, `stock-analysis`, `claude-api`), reduzindo o `skills-index.json` e o tamanho do app. O build do instalador aplica a mesma lista de exclusão e poda o índice mesmo que a instalação de origem ainda traga esses packs.
+- **Payload cada vez mais limpo**: além da remoção proativa de `references/payloader`, `playbooks/xss.md`, `playbooks/rce.md` e `sql-nosql*.md`, o build agora descarta as pastas de skills vetadas antes de empacotar, para o Defender não marcar o instalador por conteúdo de playbook.
+- **Whisper fora do instalador**: `runtime\whisper` (~559 MB, binário + modelo) sai do payload e o instalador cai para ~380 MB. Na primeira vez que o microfone é usado, o app baixa o `whisper-bin-x64.zip` oficial (release `b5907`) e o modelo `ggml-large-v3-turbo-q5_0.bin` para `runtime\whisper`, com progresso no título do botão do microfone; depois o ditado volta a ser 100% offline. O build também remove `runtime\whisper` do staging mesmo que a instalação de origem ainda o tenha.
+
 ## 1.0.3 — atualização automática e AutoWARP (dezembro de 2026)
 
 - **Atualização automática**: ao abrir, o app baixa a versão nova em segundo plano e confere o SHA-256 sozinho; quando o app fica ocioso (sem sessão gerando e sem teclado/mouse por 1 minuto), instala em silêncio e reabre já atualizado, sem clique. O botão **Atualizar vX** na barra do compositor continua disponível para instalar na hora.

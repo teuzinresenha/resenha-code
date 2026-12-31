@@ -1454,6 +1454,24 @@ ipcMain.handle('resenha:speech-transcribe', async (event, request) => {
   }, { paths });
 });
 
+// Motor de ditado sob demanda: o instalador não traz o whisper.cpp nem o modelo; o renderer
+// pede aqui na primeira vez que o microfone é usado e recebe o progresso por evento.
+ipcMain.handle('resenha:speech-setup', async (event, request) => {
+  check(event);
+  const sender = event.sender;
+  try {
+    const result = await speech.ensureEngine({
+      paths,
+      onProgress: progress => {
+        try { if (!sender.isDestroyed()) sender.send('resenha:speech-setup-progress', progress); } catch {}
+      }
+    });
+    return { ok: true, ...result };
+  } catch (error) {
+    return { ok: false, error: error && error.message ? error.message : String(error) };
+  }
+});
+
 ipcMain.handle('resenha:detect-models', async (event, value) => {
   check(event);
   return providers.detectModels(value);

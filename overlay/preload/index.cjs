@@ -45,6 +45,8 @@ const resenhaApi={
   autoWarpSet:value=>e.ipcRenderer.invoke('resenha:auto-warp-set',value),
   speechStatus:()=>e.ipcRenderer.invoke('resenha:speech-status'),
   speechTranscribe:request=>e.ipcRenderer.invoke('resenha:speech-transcribe',request||{}),
+  speechSetup:()=>e.ipcRenderer.invoke('resenha:speech-setup'),
+  onSpeechSetupProgress:callback=>{const listener=(_event,value)=>callback(value);e.ipcRenderer.on('resenha:speech-setup-progress',listener);return()=>e.ipcRenderer.removeListener('resenha:speech-setup-progress',listener)},
   detectModels:value=>e.ipcRenderer.invoke('resenha:detect-models',value),
   saveProvider:value=>e.ipcRenderer.invoke('resenha:save-provider',value),
   gatewayGet:()=>e.ipcRenderer.invoke('resenha:gateway-get'),

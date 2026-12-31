@@ -2029,6 +2029,18 @@
   let dictationPendingSend = false;
   const dictationLog = (...args) => console.info('[Resenha][Ditado]', ...args);
 
+  // Progresso do download do motor de ditado (primeira vez): atualiza o titulo do microfone.
+  if (api.onSpeechSetupProgress) {
+    api.onSpeechSetupProgress(progress => {
+      if (!progress || dictation.state !== 'starting') return;
+      const percent = Math.max(0, Math.min(100, Math.round(Number(progress.percent) || 0)));
+      const label = progress.phase === 'model' ? 'Baixando o modelo de ditado' : 'Baixando o whisper.cpp';
+      document.querySelectorAll('.resenha-mic').forEach(button => {
+        button.title = label + '… ' + percent + '%';
+      });
+    });
+  }
+
   function applyDictationButtons() {
     const meta = MIC_STATES[dictation.state] || MIC_STATES.idle;
     document.querySelectorAll('.resenha-mic').forEach(button => {
@@ -2105,6 +2117,19 @@
     let micStatus;
     try { micStatus = await api.speechStatus(); }
     catch (error) { setDictationState('idle'); return toast('Ditado: ' + (error?.message || String(error)), 12000); }
+    if (!micStatus?.available && api.speechSetup) {
+      // Motor de ditado sob demanda: o instalador não traz o whisper.cpp nem o modelo.
+      toast('Ditado: baixando o motor de ditado (whisper.cpp + modelo ~547 MB) só desta vez…', 14000);
+      let setup;
+      try { setup = await api.speechSetup(); }
+      catch (error) { setup = { ok: false, error: error?.message || String(error) }; }
+      if (!setup?.ok || !setup?.available) {
+        setDictationState('idle');
+        return toast('Ditado: não deu para baixar o motor (' + (setup?.error || 'falha desconhecida') + '). Confira a internet e tente de novo.', 14000);
+      }
+      micStatus = setup;
+      toast('Motor de ditado pronto. Abrindo o microfone…', 5000);
+    }
     if (!micStatus?.available) {
       setDictationState('idle');
       const detail = micStatus && micStatus.binaryExists === false

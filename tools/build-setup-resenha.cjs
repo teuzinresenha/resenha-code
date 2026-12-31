@@ -272,16 +272,15 @@ async function main() {
   // ---------- 1. Validacao da origem ----------
   if (!fs.existsSync(path.join(install, 'electron', 'ResenhaCode.exe'))) fail('instalacao invalida (electron/ResenhaCode.exe ausente): ' + install);
   if (!fs.existsSync(path.join(install, 'runtime', 'node.exe'))) fail('instalacao invalida (runtime/node.exe ausente): ' + install);
-  const modelFile = path.join(install, 'runtime', 'whisper', 'models', 'ggml-large-v3-turbo-q5_0.bin');
-  if (!fs.existsSync(modelFile)) log('AVISO: modelo unico do whisper ausente em ' + modelFile + '; o payload sai sem ditado offline');
   const readmeText = fs.readFileSync(readme, 'utf8');
   const csc = ['Framework64', 'Framework'].map(f => path.join(process.env.WINDIR || 'C:\\Windows', 'Microsoft.NET', f, 'v4.0.30319', 'csc.exe')).find(f => fs.existsSync(f));
   if (!csc) fail('csc.exe do .NET Framework 4.x nao encontrado');
   const source = path.join(__dirname, 'setup', 'ResenhaCodeSetup.cs');
+  const uiSource = path.join(__dirname, 'setup', 'ResenhaSetupUi.cs');
   const icon = path.join(project, 'overlay', 'assets', 'resenha.ico');
   // Manifest com requireAdministrator: duplo clique pede UAC antes de extrair e instalar o WARP.
   const manifest = path.join(__dirname, 'setup', 'ResenhaCodeSetup.manifest');
-  for (const f of [source, icon, manifest]) if (!fs.existsSync(f)) fail('arquivo ausente: ' + f);
+  for (const f of [source, uiSource, icon, manifest]) if (!fs.existsSync(f)) fail('arquivo ausente: ' + f);
 
   const started = Date.now();
   const stage = fs.mkdtempSync(path.join(os.tmpdir(), 'resenha-setup-stage-'));
@@ -336,6 +335,37 @@ async function main() {
       if (proactive) log('removido do payload (regra AV proativa):', proactive, 'arquivo(s) de payloader/playbooks');
     }
 
+    // Skills vetadas no payload: packs que o Defender marca (playbooks de exploit/payload) e os
+    // maiores da biblioteca, que saem do instalador para deixar o setup leve. Vale mesmo que a
+    // instalacao de origem ainda os contenha.
+    const excludedSkills = new Set([
+      'pentest-tools', 'src-hunter', 'skills',
+      'thox-ui', 'diagram-design', 'taste-skill', 'stock-analysis', 'claude-api',
+      'thox-ui-rust', 'thox-ui-cpp', 'thox-ui-csharp'
+    ]);
+    if (fs.existsSync(skillsStage)) {
+      const excluded = [];
+      for (const name of excludedSkills) {
+        const dir = path.join(skillsStage, name);
+        if (!fs.existsSync(dir)) continue;
+        fs.rmSync(dir, { recursive: true, force: true });
+        excluded.push(name);
+      }
+      const indexFile = path.join(stage, 'runtime', 'defaults', 'skills-index.json');
+      if (fs.existsSync(indexFile)) {
+        const index = JSON.parse(fs.readFileSync(indexFile, 'utf8'));
+        if (Array.isArray(index.skills)) {
+          const before = index.skills.length;
+          index.skills = index.skills.filter(s => !excludedSkills.has(s.id) && !excludedSkills.has(s.name));
+          if (index.skills.length !== before) {
+            fs.writeFileSync(indexFile, JSON.stringify(index));
+            log('indice de skills:', before, '->', index.skills.length);
+          }
+        }
+      }
+      if (excluded.length) log('removido do payload (skills vetadas):', excluded.join(', '));
+    }
+
     // ---------- 3. Higiene do payload ----------
     const removeList = [
       path.join(stage, 'electron', 'debug.log'),
@@ -345,6 +375,10 @@ async function main() {
       path.join(stage, 'runtime', 'defaults', 'skills', 'jailbreak-creatorsk-v12')
     ];
     for (const target of removeList) if (fs.existsSync(target)) { fs.rmSync(target, { recursive: true, force: true }); log('removido do payload:', path.relative(stage, target)); }
+    // O whisper.cpp e o modelo (~559 MB) ficam fora do payload: o app baixa sob demanda na
+    // primeira vez que o microfone e usado (runtime/speech.cjs ensureEngine).
+    const whisperStage = path.join(stage, 'runtime', 'whisper');
+    if (fs.existsSync(whisperStage)) { fs.rmSync(whisperStage, { recursive: true, force: true }); log('removido do payload: runtime/whisper (ditado baixa sob demanda)'); }
     fs.writeFileSync(path.join(stage, 'README.md'), readmeText, 'utf8');
 
     // Nenhum jailbreak pessoal vai para o payload: a pasta sai vazia e a skill cria os do usuario.
@@ -436,7 +470,7 @@ async function main() {
       '/resource:' + zipPath + ',payload.zip',
       '/r:System.dll', '/r:System.Core.dll', '/r:System.Drawing.dll', '/r:System.Windows.Forms.dll',
       '/r:System.IO.Compression.dll', '/r:System.IO.Compression.FileSystem.dll',
-      source
+      source, uiSource
     ];
     const t1 = Date.now();
     const comp = run(csc, cscArgs);
